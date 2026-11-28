@@ -1258,7 +1258,7 @@ app.whenReady().then(async () => {
     },
     selectTab: (webContents, browserWindow) => {
       if (!win || browserWindow !== win) return;
-      const entry = [...tabs.entries()].find(([, item]) => item.view.webContents === webContents && !item.incognito && (item.workspace || 'Personal') === 'Personal');
+      const entry = [...tabs.entries()].find(([, item]) => item.view.webContents === webContents && !item.incognito && !item.ephemeral && (item.workspace || 'Personal') === 'Personal');
       if (entry) activate(entry[0]);
     },
     removeTab: webContents => {
