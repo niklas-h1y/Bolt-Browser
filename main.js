@@ -502,7 +502,7 @@ function createTab(url = 'bolt://newtab', options = {}) {
   wc.setWindowOpenHandler(({ url, features }) => {
     const internalPage = internalPageForUrl(url);
     if (internalPage) {
-      if (internalPage === 'quit') app.quit(); else createTab(url);
+      if (internalPage === 'quit') app.quit(); else createTab(url, { workspace: tabWorkspace, incognito, ephemeral });
       return { action: 'deny' };
     }
     let target;
@@ -514,7 +514,7 @@ function createTab(url = 'bolt://newtab', options = {}) {
     // Keep web popups inside Bolt's managed tab system. Creating an unmanaged
     // BrowserWindow here can detach Web Store auth/navigation from the tab
     // lifecycle and has caused the app window to become unstable.
-    createTab(url);
+    createTab(url, { workspace: tabWorkspace, incognito, ephemeral });
     return { action: 'deny' };
   });
   wc.on('enter-html-full-screen', () => { chromeHidden = true; layoutViews(); send('fullscreen-changed', true); });
