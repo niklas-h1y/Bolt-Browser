@@ -227,7 +227,7 @@ function attachDevToolsShortcut(webContents) {
     }
     if (mod && input.shift && key === 'e') { event.preventDefault(); createTab('bolt://newtab', { workspace: item.workspace || activeWorkspace, ephemeral: true }); return; }
     if (mod && key === 'w') { event.preventDefault(); closeTab(id); return; }
-    if ((mod && key === 'r') || input.key === 'F5') { event.preventDefault(); webContents.reload(); return; }
+    if ((mod && key === 'r') || input.key === 'F5') { event.preventDefault(); if (item.crashedUrl && /^https?:\\/\\//i.test(item.crashedUrl)) { const target = item.crashedUrl; item.crashedUrl = null; item.crashPage = false; webContents.loadURL(target); } else webContents.reload(); return; }
     if (input.alt && input.key === 'ArrowLeft' && webContents.navigationHistory.canGoBack()) { event.preventDefault(); webContents.navigationHistory.goBack(); return; }
     if (input.alt && input.key === 'ArrowRight' && webContents.navigationHistory.canGoForward()) { event.preventDefault(); webContents.navigationHistory.goForward(); }
   });
