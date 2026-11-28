@@ -566,6 +566,7 @@ function createTab(url = 'bolt://newtab', options = {}) {
 }
 async function closeTab(id, fromExtension = false) {
   const item = tabs.get(id); if (!item) return;
+  const wasActive = activeTabId === id;
   let closingOrigin = '';
   try { const u = new URL(item.view.webContents.getURL()); if (['http:', 'https:'].includes(u.protocol)) closingOrigin = u.origin; } catch (_) {}
   if (!closingOrigin && item.lastUrl) { try { closingOrigin = new URL(item.lastUrl).origin; } catch (_) {} }
@@ -582,15 +583,15 @@ async function closeTab(id, fromExtension = false) {
     try { await Promise.all([item.tabSession.clearStorageData(), item.tabSession.clearCache()]); } catch (error) { console.warn('Could not clear temporary tab data:', error); }
   }
   const hasOpenOrigin = [...tabs.values()].some(tab => {
-    try { return new URL(tab.view.webContents.getURL()).origin === closingOrigin; }
-    catch (_) { try { return new URL(tab.lastUrl).origin === closingOrigin; } catch (_) { return false; } }
+    const candidates = [tab.view.webContents.getURL(), tab.lastUrl].filter(Boolean);
+    return candidates.some(value => { try { const u = new URL(value); return ['http:', 'https:'].includes(u.protocol) && u.origin === closingOrigin; } catch (_) { return false; } });
   });
   if (shouldShred && !hasOpenOrigin) {
     const sessions = new Set([browserSession(), ...workspaceSessions.values(), ...[...tabs.values()].map(tab => tab.tabSession), item.tabSession].filter(Boolean));
     await Promise.all([...sessions].map(ses => ses.clearStorageData({ origin: closingOrigin }).catch(error => console.warn('Auto-Shred failed for ' + closingOrigin + ':', error))));
   }
-  if (activeTabId === id || !tabs.has(activeTabId)) {
-    const next = [...tabs.entries()].filter(([, tab]) => (tab.workspace || 'Personal') === activeWorkspace).map(([tabId]) => tabId).at(-1);
+  if (wasActive || !tabs.has(activeTabId)) {
+    const next = tabs.has(activeTabId) ? activeTabId : [...tabs.entries()].filter(([, tab]) => (tab.workspace || 'Personal') === activeWorkspace).map(([tabId]) => tabId).at(-1);
     if (next) activate(next); else createTab();
   } else { layoutViews(); sendSplitState(); publishTabs(); }
   scheduleSessionSave();
@@ -1117,7 +1118,7 @@ ipcMain.handle('settings:set-permissions', (event, next) => {
   if (!next || typeof next !== 'object') throw new Error('Invalid permission settings.');
   permissionSettings = permissionManager ? permissionManager.updateSettings({ ...permissionSettings, ...next }) : { ...DEFAULT_PERMISSION_SETTINGS, ...next };
   for (const manager of workspacePermissionManagers.values()) manager.updateSettings({ ...permissionSettings });
-  for (const item of tabs.values()) if (item.incognito && item.permissionManager) item.permissionManager.updateSettings({ ...permissionSettings });
+  for (const item of tabs.values()) if ((item.incognito || item.ephemeral) && item.permissionManager) item.permissionManager.updateSettings({ ...permissionSettings });
   saveSettings();
   return { ...permissionSettings };
 });
