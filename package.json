@@ -47,6 +47,8 @@
       "extensions.html",
       "internal.html",
       "crash.html",
+      "split-divider.html",
+      "split-divider-preload.js",
       "icon.svg",
       "icon-192.png",
       "extensions/**/*",
