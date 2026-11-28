@@ -36,6 +36,8 @@ let uiSettings = { theme: 'bolt-dark', accent: '#b8f36b', searchEngine: 'google'
 let sessionSaveTimer = null;
 let resourceMonitorTimer = null;
 let updateState = { status: 'idle' };
+let splitView = null;
+let splitDividerView = null;
 let isRestoringSession = false;
 let pendingProtocolUrl = process.argv.find(arg => /^bolt:\/\//i.test(arg)) || null;
 const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
@@ -255,12 +257,12 @@ function saveSessionNow() {
   if (isRestoringSession) return;
   if (!uiSettings.restoreSession) { try { fs.rmSync(sessionPath(), { force: true }); } catch (_) {} return; }
   try {
-    const entries = [...tabs.entries()].filter(([, item]) => !item.incognito).map(([id, item]) => ({
+    const entries = [...tabs.entries()].filter(([, item]) => !item.incognito && !item.ephemeral).map(([id, item]) => ({
       url: sessionSafeUrl(item.view.webContents) || 'bolt://newtab',
       group: typeof item.group === 'string' ? item.group.slice(0, 24) : '',
       workspace: item.workspace || 'Personal'
     }));
-    const persistentIds = [...tabs.entries()].filter(([, item]) => !item.incognito).map(([id]) => id);
+    const persistentIds = [...tabs.entries()].filter(([, item]) => !item.incognito && !item.ephemeral).map(([id]) => id);
     const activeIndex = Math.max(0, persistentIds.indexOf(activeTabId));
     fs.mkdirSync(path.dirname(sessionPath()), { recursive: true });
     fs.writeFileSync(sessionPath(), JSON.stringify({ version: 1, tabs: entries, activeIndex }, null, 2), { encoding: 'utf8', mode: 0o600 });
@@ -305,7 +307,7 @@ function restoreSession() {
   scheduleSessionSave();
 }
 function recordHistory(item, url) {
-  if (!item || item.incognito || typeof url !== 'string') return;
+  if (!item || item.incognito || item.ephemeral || typeof url !== 'string') return;
   try {
     const parsed = new URL(url);
     if (!['http:', 'https:'].includes(parsed.protocol)) return;
@@ -320,33 +322,77 @@ function recordHistory(item, url) {
 function snapshot() {
   return [...tabs.entries()].filter(([, item]) => (item.workspace || 'Personal') === activeWorkspace).map(([id, item]) => ({
     id, url: displayUrl(item.view.webContents.getURL()), title: item.view.webContents.getTitle() || 'New tab',
-    loading: item.view.webContents.isLoading(), active: id === activeTabId, incognito: Boolean(item.incognito),
+    loading: item.view.webContents.isLoading(), active: id === activeTabId, incognito: Boolean(item.incognito), ephemeral: Boolean(item.ephemeral),
+    splitPane: splitView?.left === id ? 'left' : splitView?.right === id ? 'right' : '', paneActive: Boolean(splitView && activeTabId === id),
     group: typeof item.group === 'string' ? item.group : '', workspace: item.workspace || 'Personal'
   }));
 }
 function publishTabs() { send('tabs-updated', snapshot()); scheduleSessionSave(); }
+function sendSplitState() { send('split-state', splitView ? { enabled: true, left: splitView.left, right: splitView.right, ratio: splitView.ratio, activePane: splitView.activePane } : { enabled: false, left: null, right: null, ratio: 0.5, activePane: 'left' }); }
+function sendActivePageState(id = activeTabId) {
+  const item = tabs.get(id); if (!item || item.view.webContents.isDestroyed()) return;
+  const wc = item.view.webContents;
+  send('page-state', { id, url: displayUrl(wc.getURL()), title: wc.getTitle() || 'New tab', canGoBack: wc.navigationHistory.canGoBack(), canGoForward: wc.navigationHistory.canGoForward() });
+  send('reader-state', Boolean(item.readerCssKey)); send('incognito-state', Boolean(item.incognito || item.ephemeral));
+}
 function layoutViews() {
-  if (!win) return;
-  const { width, height } = win.getContentBounds();
+  if (!win || win.isDestroyed()) return;
+  const { width, height } = win.getContentBounds(), top = chromeHidden ? 0 : 116;
+  const viewHeight = Math.max(100, height - top - (chromeHidden ? 0 : 24));
+  const splitReady = Boolean(splitView && tabs.has(splitView.left) && tabs.has(splitView.right) && splitView.left !== splitView.right);
+  if (splitView && !splitReady) splitView = null;
+  const leftWidth = splitReady ? Math.max(180, Math.min(width - 188, Math.round(width * splitView.ratio))) : width;
   for (const [id, item] of tabs) {
-    const top = chromeHidden ? 0 : 116;
-    item.view.setBounds({ x: 0, y: top, width, height: Math.max(100, height - top - (chromeHidden ? 0 : 24)) });
-    item.view.setVisible(id === activeTabId && (item.workspace || 'Personal') === activeWorkspace && !overlayOpen);
+    let bounds = { x: 0, y: top, width, height: viewHeight }, visible = id === activeTabId && (item.workspace || 'Personal') === activeWorkspace;
+    if (splitReady) {
+      if (id === splitView.left) { bounds = { x: 0, y: top, width: leftWidth, height: viewHeight }; visible = true; }
+      else if (id === splitView.right) { bounds = { x: leftWidth + 8, y: top, width: Math.max(180, width - leftWidth - 8), height: viewHeight }; visible = true; }
+      else visible = false;
+    }
+    item.view.setBounds(bounds); item.view.setVisible(visible && !overlayOpen);
   }
+  if (splitDividerView && !splitDividerView.webContents.isDestroyed()) {
+    splitDividerView.setBounds({ x: leftWidth, y: top, width: 8, height: viewHeight });
+    splitDividerView.setVisible(splitReady && !overlayOpen);
+  }
+}
+function focusTabPane(id) {
+  if (!tabs.has(id) || !splitView || (id !== splitView.left && id !== splitView.right)) return;
+  activeTabId = id; splitView.activePane = id === splitView.left ? 'left' : 'right';
+  sendActivePageState(id); sendSplitState(); publishTabs();
 }
 function activate(id) {
   if (!tabs.has(id)) return;
-  activeTabId = id;
-  activeWorkspace = tabs.get(id).workspace || activeWorkspace;
-  layoutViews();
-  const wc = tabs.get(id).view.webContents;
-  if (extensionManager && wc.session === browserSession() && !tabs.get(id).incognito && (tabs.get(id).workspace || 'Personal') === 'Personal') {
+  const item = tabs.get(id);
+  if (splitView) {
+    const leftItem = tabs.get(splitView.left), rightItem = tabs.get(splitView.right);
+    if (!leftItem || !rightItem || (item.workspace || 'Personal') !== (leftItem.workspace || 'Personal')) splitView = null;
+    else if (id === splitView.left) splitView.activePane = 'left';
+    else if (id === splitView.right) splitView.activePane = 'right';
+    else if (splitView.activePane === 'left') splitView.left = id; else splitView.right = id;
+  }
+  activeTabId = id; activeWorkspace = item.workspace || activeWorkspace; layoutViews();
+  const wc = item.view.webContents;
+  if (extensionManager && wc.session === browserSession() && !item.incognito && !item.ephemeral && (item.workspace || 'Personal') === 'Personal') {
     try { extensionManager.selectTab(wc); } catch (error) { console.warn('Could not select extension tab:', error.message); }
   }
-  send('page-state', { id, url: displayUrl(wc.getURL()), title: wc.getTitle() || 'New tab', canGoBack: wc.navigationHistory.canGoBack(), canGoForward: wc.navigationHistory.canGoForward() });
-  send('reader-state', Boolean(tabs.get(id).readerCssKey));
-  send('incognito-state', Boolean(tabs.get(id).incognito));
-  publishTabs();
+  sendActivePageState(id); sendSplitState(); publishTabs();
+}
+function openSplitView(id) {
+  id = Number(id); const target = tabs.get(id); if (!target) throw new Error('Tab not found.');
+  let otherId = activeTabId;
+  if (!tabs.has(otherId) || otherId === id) otherId = [...tabs.entries()].find(([tabId, item]) => tabId !== id && (item.workspace || 'Personal') === (target.workspace || 'Personal'))?.[0];
+  if (!otherId || !tabs.has(otherId)) throw new Error('Open another tab in this workspace before using Split View.');
+  if ((tabs.get(otherId).workspace || 'Personal') !== (target.workspace || 'Personal')) throw new Error('Split View only supports tabs from the same workspace.');
+  splitView = { left: otherId, right: id, ratio: 0.5, activePane: 'right' }; activeTabId = id; activeWorkspace = target.workspace || activeWorkspace;
+  layoutViews(); sendActivePageState(id); sendSplitState(); publishTabs(); return { left: splitView.left, right: splitView.right };
+}
+function exitSplitView() { if (!splitView) return false; splitView = null; layoutViews(); sendSplitState(); sendActivePageState(activeTabId); publishTabs(); return true; }
+function swapSplitView() {
+  if (!splitView) return false;
+  [splitView.left, splitView.right] = [splitView.right, splitView.left];
+  splitView.activePane = splitView.activePane === 'left' ? 'right' : 'left';
+  layoutViews(); sendSplitState(); publishTabs(); return true;
 }
 function internalPageForUrl(value) {
   const input = String(value || '').trim();
@@ -385,9 +431,11 @@ function navigateTo(input) {
 function createTab(url = 'bolt://newtab', options = {}) {
   const id = nextTabId++;
   const incognito = options.incognito === true;
+  const ephemeral = options.ephemeral === true;
+  const privateSession = incognito || ephemeral;
   const tabWorkspace = typeof options.workspace === 'string' && workspaces.includes(options.workspace) ? options.workspace : activeWorkspace;
-  const tabSession = incognito ? session.fromPartition('bolt-incognito-' + crypto.randomUUID()) : workspaceSession(tabWorkspace);
-  if (incognito) {
+  const tabSession = privateSession ? session.fromPartition((ephemeral ? 'bolt-ephemeral-' : 'bolt-incognito-') + crypto.randomUUID()) : workspaceSession(tabWorkspace);
+  if (privateSession) {
     const ua = cleanChromeUserAgent(tabSession.getUserAgent());
     tabSession.setUserAgent(ua);
     tabSession.webRequest.onBeforeSendHeaders((details, callback) => { details.requestHeaders['User-Agent'] = ua; details.requestHeaders['Accept-Language'] = 'en-US,en;q=0.9'; callback({ requestHeaders: details.requestHeaders }); });
@@ -403,12 +451,13 @@ function createTab(url = 'bolt://newtab', options = {}) {
     }
   });
   win.contentView.addChildView(view);
-  const item = { view, group: '', workspace: tabWorkspace, incognito, tabSession, lastUrl: /^https?:\/\//i.test(String(url)) ? String(url) : '', crashedUrl: null, crashPage: false };
-  if (incognito) item.permissionManager = configurePermissions({ ses: tabSession, getWindow: () => win, getSettings: () => permissionSettings, getSiteOverrides: () => siteOverrides });
+  if (splitDividerView && !splitDividerView.webContents.isDestroyed()) { win.contentView.removeChildView(splitDividerView); win.contentView.addChildView(splitDividerView); }
+  const item = { view, group: '', workspace: tabWorkspace, incognito, ephemeral, tabSession, lastUrl: /^https?:\/\//i.test(String(url)) ? String(url) : '', crashedUrl: null, crashPage: false };
+  if (privateSession) item.permissionManager = configurePermissions({ ses: tabSession, getWindow: () => win, getSettings: () => permissionSettings, getSiteOverrides: () => siteOverrides });
   else item.permissionManager = workspacePermissionManagers.get(workspacePartition(activeWorkspace)) || permissionManager;
   tabs.set(id, item);
   const wc = view.webContents;
-  if (!incognito && tabWorkspace === 'Personal' && tabSession === browserSession() && extensionManager && win && !win.isDestroyed()) {
+  if (!privateSession && tabWorkspace === 'Personal' && tabSession === browserSession() && extensionManager && win && !win.isDestroyed()) {
     try { extensionManager.addTab(wc, win); } catch (error) { console.warn('Could not register extension tab:', error.message); }
   }
   // Keep the session and each embedded page on the same Chrome-like UA.
@@ -435,12 +484,13 @@ function createTab(url = 'bolt://newtab', options = {}) {
     }
   });
   attachDevToolsShortcut(wc);
+  wc.on('focus', () => focusTabPane(id));
   const tabPermissionManager = item.permissionManager || permissionManager;
   if (tabPermissionManager) tabPermissionManager.attachWebContents(wc);
   wc.on('context-menu', (_event, params) => {
     // ElectronChromeExtensions only accepts WebContents created with its configured session.
     // Workspace and private tabs use isolated sessions, so never pass them to its APIs.
-    if (!extensionManager || incognito || tabWorkspace !== 'Personal' || tabSession !== browserSession() || wc.isDestroyed()) return;
+    if (!extensionManager || privateSession || tabWorkspace !== 'Personal' || tabSession !== browserSession() || wc.isDestroyed()) return;
     try {
       const items = extensionManager.getContextMenuItems(wc, params) || [];
       if (items.length && win && !win.isDestroyed()) Menu.buildFromTemplate(items).popup({ window: win, x: params.x, y: params.y });
@@ -514,18 +564,35 @@ function createTab(url = 'bolt://newtab', options = {}) {
   else wc.loadURL(navigateTo(url));
   return id;
 }
-function closeTab(id, fromExtension = false) {
-  const item = tabs.get(id);
-  if (!item) return;
+async function closeTab(id, fromExtension = false) {
+  const item = tabs.get(id); if (!item) return;
+  let closingOrigin = '';
+  try { const u = new URL(item.view.webContents.getURL()); if (['http:', 'https:'].includes(u.protocol)) closingOrigin = u.origin; } catch (_) {}
+  if (!closingOrigin && item.lastUrl) { try { closingOrigin = new URL(item.lastUrl).origin; } catch (_) {} }
+  const shouldShred = Boolean(closingOrigin && siteOverrides[closingOrigin]?.autoShredOnClose);
   tabs.delete(id);
-  if (extensionManager && !fromExtension && !item.incognito && (item.workspace || 'Personal') === 'Personal') extensionManager.removeTab(item.view.webContents);
+  if (splitView && (splitView.left === id || splitView.right === id)) {
+    const survivor = splitView.left === id ? splitView.right : splitView.left; splitView = null;
+    if (activeTabId === id && tabs.has(survivor)) activeTabId = survivor;
+  }
+  if (extensionManager && !fromExtension && !item.incognito && !item.ephemeral && (item.workspace || 'Personal') === 'Personal') extensionManager.removeTab(item.view.webContents);
   win?.contentView.removeChildView(item.view);
   if (!item.view.webContents.isDestroyed()) item.view.webContents.close();
-  if (item.incognito && item.tabSession) Promise.all([item.tabSession.clearStorageData(), item.tabSession.clearCache()]).catch(error => console.warn('Could not clear incognito data:', error));
-  if (activeTabId === id) {
+  if ((item.incognito || item.ephemeral) && item.tabSession) {
+    try { await Promise.all([item.tabSession.clearStorageData(), item.tabSession.clearCache()]); } catch (error) { console.warn('Could not clear temporary tab data:', error); }
+  }
+  const hasOpenOrigin = [...tabs.values()].some(tab => {
+    try { return new URL(tab.view.webContents.getURL()).origin === closingOrigin; }
+    catch (_) { try { return new URL(tab.lastUrl).origin === closingOrigin; } catch (_) { return false; } }
+  });
+  if (shouldShred && !hasOpenOrigin) {
+    const sessions = new Set([browserSession(), ...workspaceSessions.values(), ...[...tabs.values()].map(tab => tab.tabSession), item.tabSession].filter(Boolean));
+    await Promise.all([...sessions].map(ses => ses.clearStorageData({ origin: closingOrigin }).catch(error => console.warn('Auto-Shred failed for ' + closingOrigin + ':', error))));
+  }
+  if (activeTabId === id || !tabs.has(activeTabId)) {
     const next = [...tabs.entries()].filter(([, tab]) => (tab.workspace || 'Personal') === activeWorkspace).map(([tabId]) => tabId).at(-1);
     if (next) activate(next); else createTab();
-  } else publishTabs();
+  } else { layoutViews(); sendSplitState(); publishTabs(); }
   scheduleSessionSave();
 }
 function createWindow() {
@@ -535,12 +602,15 @@ function createWindow() {
     title: 'Bolt Browser',
     webPreferences: { preload: path.join(__dirname, 'preload.bundle.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
+  splitDividerView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'split-divider-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win.contentView.addChildView(splitDividerView); splitDividerView.setVisible(false); splitDividerView.webContents.setBackgroundColor('#00000000');
+  splitDividerView.webContents.loadFile(path.join(__dirname, 'split-divider.html')).catch(error => console.error('Could not load split divider:', error));
   win.loadFile(path.join(__dirname, 'index.html')).catch(error => console.error('Could not load browser UI:', error));
   attachDevToolsShortcut(win.webContents);
   win.on('resize', layoutViews);
   win.on('enter-full-screen', () => { chromeHidden = true; layoutViews(); send('fullscreen-changed', true); });
   win.on('leave-full-screen', () => { chromeHidden = false; layoutViews(); send('fullscreen-changed', false); });
-  win.on('closed', () => { saveSessionNow(); win = null; tabs.clear(); });
+  win.on('closed', () => { saveSessionNow(); win = null; tabs.clear(); splitView = null; splitDividerView = null; });
   win.webContents.on('did-finish-load', () => {
     restoreSession();
     if (!resourceMonitorTimer) resourceMonitorTimer = setInterval(async () => {
@@ -716,6 +786,15 @@ ipcMain.handle('tab:overlay', (_e, isOpen) => {
 });
 ipcMain.handle('tab:new', (_e, url) => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return createTab(url || 'bolt://newtab'); });
 ipcMain.handle('tab:new-incognito', (_e, url) => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return createTab(url || 'bolt://newtab', { incognito: true }); });
+ipcMain.handle('tab:new-ephemeral', (_e, url) => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return createTab(url || 'bolt://newtab', { ephemeral: true }); });
+ipcMain.handle('split:open', (_e, id) => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return openSplitView(Number(id)); });
+ipcMain.handle('split:exit', _e => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return exitSplitView(); });
+ipcMain.handle('split:swap', _e => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return swapSplitView(); });
+ipcMain.on('split:resize', (event, delta) => {
+  if (!splitDividerView || event.sender !== splitDividerView.webContents || !splitView || !win || win.isDestroyed()) return;
+  const width = Math.max(1, win.getContentBounds().width), movement = Math.max(-120, Math.min(120, Number(delta) || 0));
+  splitView.ratio = Math.max(0.25, Math.min(0.75, splitView.ratio + movement / width)); layoutViews(); sendSplitState();
+});
 ipcMain.handle('tab:activate', (_e, id) => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return activate(Number(id)); });
 ipcMain.handle('workspace:list', event => {
   if (!isAppUiSender(event)) throw new Error('Browser UI access denied.');
@@ -843,9 +922,9 @@ ipcMain.handle('backup:export', async event => {
     permissions: { ...permissionSettings },
     siteOverrides: { ...siteOverrides },
     shieldEnabled,
-    tabs: [...tabs.values()].filter(item => !item.incognito).map(item => ({ url: sessionSafeUrl(item.view.webContents) || 'bolt://newtab', group: item.group || '', workspace: item.workspace || 'Personal' })),
+    tabs: [...tabs.values()].filter(item => !item.incognito && !item.ephemeral).map(item => ({ url: sessionSafeUrl(item.view.webContents) || 'bolt://newtab', group: item.group || '', workspace: item.workspace || 'Personal' })),
     workspaces: [...workspaces], activeWorkspace,
-    activeIndex: Math.max(0, [...tabs.entries()].filter(([, item]) => !item.incognito).map(([id]) => id).indexOf(activeTabId))
+    activeIndex: Math.max(0, [...tabs.entries()].filter(([, item]) => !item.incognito && !item.ephemeral).map(([id]) => id).indexOf(activeTabId))
   };
   fs.writeFileSync(result.filePath, JSON.stringify(backup, null, 2), { encoding: 'utf8', mode: 0o600 });
   return { canceled: false, path: result.filePath };
@@ -885,6 +964,7 @@ ipcMain.handle('backup:import', async event => {
       if (!validOrigin || !rules || typeof rules !== 'object' || Array.isArray(rules)) continue;
       const cleanRules = {};
       for (const key of allowedSitePermissions) if (typeof rules[key] === 'boolean') cleanRules[key] = rules[key];
+      if (typeof rules.autoShredOnClose === 'boolean') cleanRules.autoShredOnClose = rules.autoShredOnClose;
       if (Object.keys(cleanRules).length) siteOverrides[origin] = cleanRules;
     }
   }
@@ -996,9 +1076,12 @@ ipcMain.handle('settings:clear-background', event => {
 });
 function currentSiteOrigin() {
   try {
-    const raw = tabs.get(activeTabId)?.view.webContents.getURL() || '';
+    const item = tabs.get(activeTabId);
+    const raw = item?.view.webContents.getURL() || item?.lastUrl || '';
     const parsed = new URL(raw);
-    return ['http:', 'https:'].includes(parsed.protocol) ? parsed.origin : '';
+    if (['http:', 'https:'].includes(parsed.protocol)) return parsed.origin;
+    if (item?.lastUrl) { const last = new URL(item.lastUrl); return ['http:', 'https:'].includes(last.protocol) ? last.origin : ''; }
+    return '';
   } catch (_) { return ''; }
 }
 ipcMain.handle('site:get-settings', event => {
@@ -1011,7 +1094,7 @@ ipcMain.handle('site:set-settings', (event, next) => {
   const origin = currentSiteOrigin();
   if (!origin) throw new Error('Open a website before changing site-specific settings.');
   if (!next || typeof next !== 'object' || Array.isArray(next)) throw new Error('Invalid site settings.');
-  const allowed = ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard-read', 'display-capture'];
+  const allowed = ['camera', 'microphone', 'geolocation', 'notifications', 'clipboard-read', 'display-capture', 'autoShredOnClose'];
   const updated = { ...(siteOverrides[origin] || {}) };
   for (const key of allowed) {
     if (!(key in next)) continue;
