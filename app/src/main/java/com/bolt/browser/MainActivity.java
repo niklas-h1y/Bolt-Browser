@@ -31,6 +31,7 @@ import org.mozilla.geckoview.ContentBlocking;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebExtensionController;
@@ -73,6 +74,7 @@ public class MainActivity extends Activity {
         GeckoView view;
         String title = "New tab";
         String url = HOME;
+        boolean ephemeral = false;
     }
 
     @Override public void onCreate(Bundle state) {
@@ -286,9 +288,13 @@ public class MainActivity extends Activity {
     private boolean isHomePage(String url) { return url != null && url.startsWith(HOME); }
     private String withMobileTheme(String url) { return isHomePage(url) ? HOME + "?theme=" + Uri.encode(mobilePrefs().getString("theme","bolt-dark")) : url; }
 
-    private void addTab(String url) {
+    private void addTab(String url) { addTab(url, false); }
+
+    private void addTab(String url, boolean ephemeral) {
         Tab tab = new Tab();
-        tab.session = new GeckoSession();
+        tab.ephemeral = ephemeral;
+        GeckoSessionSettings sessionSettings = new GeckoSessionSettings.Builder().usePrivateMode(ephemeral).build();
+        tab.session = new GeckoSession(sessionSettings);
         tab.view = new GeckoView(this);
         tab.session.open(runtime);
         tab.session.getSettings().setUseTrackingProtection(shieldEnabled);
@@ -323,7 +329,7 @@ public class MainActivity extends Activity {
                 });
             }
             @Override public void onPageStop(GeckoSession session, boolean success) {
-                if (tab.url != null && tab.url.startsWith("http")) recordHistory(tab.url);
+                if (!tab.ephemeral && tab.url != null && tab.url.startsWith("http")) recordHistory(tab.url);
                 runOnUiThread(() -> {
                     if (current() == tab) { address.setText(isHomePage(tab.url) ? "" : tab.url); status.setText(tab.title); }
                     refreshTabs();
@@ -355,7 +361,7 @@ public class MainActivity extends Activity {
         tabsBar.removeAllViews();
         for(int i=0;i<tabs.size();i++) {
             final int index=i;
-            Button t=button((i==active?"● ":"")+shortTitle(tabs.get(i).title),i==active);
+            Button t=button((i==active?"● ":"")+(tabs.get(i).ephemeral?"✧ Ephemeral · ":"")+shortTitle(tabs.get(i).title),i==active);
             t.setTextSize(11); t.setMaxWidth(dp(170));
             t.setOnClickListener(v -> selectTab(index));
             tabsBar.addView(t, new LinearLayout.LayoutParams(-2,dp(32)));
@@ -427,6 +433,7 @@ public class MainActivity extends Activity {
     private void showMenu(View anchor) {
         PopupMenu menu=new PopupMenu(this,anchor);
         menu.getMenu().add("New tab").setOnMenuItemClickListener(item->{addTab(HOME);return true;});
+        menu.getMenu().add("✧ New ephemeral tab").setOnMenuItemClickListener(item->{addTab(HOME, true);return true;});
         menu.getMenu().add("Bookmarks").setOnMenuItemClickListener(item->{showSaved("bookmarks");return true;});
         menu.getMenu().add("History").setOnMenuItemClickListener(item->{showSaved("history");return true;});
         menu.getMenu().add("Extensions").setOnMenuItemClickListener(item->{showExtensions();return true;});
@@ -546,17 +553,21 @@ public class MainActivity extends Activity {
     }
 
     private void closeCurrentTab() {
-        if(tabs.size()<=1) { load(HOME); return; }
+        if(tabs.isEmpty()) return;
         Tab removed=tabs.remove(active);
         webHost.removeView(removed.view);
         removed.view.releaseSession();
+        // GeckoView private-mode sessions keep browsing state in the private
+        // profile; closing the session discards that ephemeral context.
         removed.session.close();
-        active=Math.max(0,active-1);
+        if(tabs.isEmpty()) { active=-1; addTab(HOME); return; }
+        active=Math.min(Math.max(0,active),tabs.size()-1);
         selectTab(active);
     }
 
     @Override public void onBackPressed() {
-        if(tabs.size()>1) closeCurrentTab();
+        if(current()!=null && current().ephemeral) closeCurrentTab();
+        else if(tabs.size()>1) closeCurrentTab();
         else load(HOME);
     }
 
