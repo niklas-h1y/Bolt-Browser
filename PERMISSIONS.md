@@ -55,6 +55,20 @@ ECS currently documents limitations around persistent licenses; check the select
 - Bluetooth, USB, serial, and HID access may additionally be restricted by Windows drivers, OS permissions, device availability, Linux udev rules, or macOS privacy/security settings.
 - Pointer lock, keyboard lock, and fullscreen are permission-gated by Bolt's settings and still governed by web-platform user-activation, focus, and fullscreen rules. Bolt does not synthesize gestures or bypass those checks.
 
+## Split View, ephemeral sessions, and Auto-Shred
+
+### Desktop Electron
+
+- Split View displays two existing `WebContentsView` tabs side by side within the same workspace. The draggable divider changes their bounds; focusing either pane changes the active tab used by address-bar navigation, back/forward/reload controls and browser shortcuts. Split state is transient and is not included in session restore.
+- **New Ephemeral Tab** creates a fresh Electron session partition without the `persist:` prefix. Electron's non-persistent session is memory-backed rather than stored in the normal profile. Its cookies, local storage, IndexedDB, Cache Storage and cache are cleared when the tab closes. Ephemeral tabs are excluded from history, session restoration and browser backup exports. This is separate from the existing incognito option but uses the same temporary-session cleanup model.
+- **Auto-Shred on Close** is a per-origin preference stored in Bolt's local settings. When enabled, Bolt waits until no managed tab remains on that origin, then calls `clearStorageData({ origin })` across the browser's known sessions. This removes origin-scoped cookies and web storage supported by Electron's clearing API. It does not claim secure physical erasure, clear remote server records, erase downloads, or selectively purge the entire Chromium disk cache for that origin.
+
+### Android GeckoView
+
+- **New ephemeral tab** constructs a separate `GeckoSession` with `GeckoSessionSettings.Builder().usePrivateMode(true)`. GeckoView private mode keeps the browsing context out of the regular persistent profile; closing the tab releases the view and closes the private session. Ephemeral Android tabs are excluded from Bolt's saved browsing history.
+- The Android implementation uses GeckoView's private-mode API rather than a persistent custom context ID. Custom context IDs are persistent storage partitions unless explicitly cleared through GeckoView's storage controller, so they are not used for ephemeral tabs.
+- Private-mode storage is managed by GeckoView. Bolt does not promise secure overwrite of memory, operating-system caches, crash dumps, or remote website data.
+
 ## Security model and testing
 
 - The permission switches are master allow/deny gates. The prompt is per request; grants are held in memory for the current app run.
