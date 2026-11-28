@@ -815,6 +815,19 @@ ipcMain.on('split:resize', (event, delta) => {
   const width = Math.max(1, win.getContentBounds().width), movement = Math.max(-120, Math.min(120, Number(delta) || 0));
   splitView.ratio = Math.max(0.25, Math.min(0.75, splitView.ratio + movement / width)); layoutViews(); sendSplitState();
 });
+ipcMain.on('split:key', (event, input) => {
+  if (!splitDividerView || event.sender !== splitDividerView.webContents || !splitView || !input || typeof input.key !== 'string') return;
+  const id = activeTabId, item = tabs.get(id), wc = item?.view.webContents;
+  if (!item || !wc || wc.isDestroyed()) return;
+  const key = input.key.toLowerCase(), mod = Boolean(input.control || input.meta);
+  if (mod && key === 'l') { send('focus-address', true); return; }
+  if (mod && key === 't') { const options = { workspace: item.workspace || activeWorkspace }; if (item.ephemeral) options.ephemeral = true; else if (item.incognito) options.incognito = true; createTab('bolt://newtab', options); return; }
+  if (mod && input.shift && key === 'e') { createTab('bolt://newtab', { workspace: item.workspace || activeWorkspace, ephemeral: true }); return; }
+  if (mod && key === 'w') { closeTab(id); return; }
+  if ((mod && key === 'r') || input.key === 'F5') { if (item.crashedUrl && (item.crashedUrl.startsWith('http://') || item.crashedUrl.startsWith('https://'))) { const target = item.crashedUrl; item.crashedUrl = null; item.crashPage = false; wc.loadURL(target); } else wc.reload(); return; }
+  if (input.alt && input.key === 'ArrowLeft' && wc.navigationHistory.canGoBack()) { wc.navigationHistory.goBack(); return; }
+  if (input.alt && input.key === 'ArrowRight' && wc.navigationHistory.canGoForward()) wc.navigationHistory.goForward();
+});
 ipcMain.handle('tab:activate', (_e, id) => { if (!isAppUiSender(_e)) throw new Error('Browser UI access denied.'); return activate(Number(id)); });
 ipcMain.handle('workspace:list', event => {
   if (!isAppUiSender(event)) throw new Error('Browser UI access denied.');
