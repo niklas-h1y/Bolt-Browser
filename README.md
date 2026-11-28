@@ -2,8 +2,8 @@
 [Download Android APK](https://github.com/niklas-h1y/Bolt-Browser/releases/download/v0.1-debug/Bolt_Browser.apk)
 Bolt Browser has a desktop Electron browser, an Android browser, and a lightweight hosted start page.
 
-- **Desktop:** Electron + Chromium, tabs, downloads, workspaces, reader mode, browsing history, privacy tools and Manifest V3 extension loading. Built-in pages include `bolt://history`, `bolt://privacy`, `bolt://help` and `bolt://quit`.
-- **Android:** native browser chrome powered by Mozilla GeckoView (the Firefox engine), with tabs, navigation, bookmarks, history and GeckoView WebExtensions.
+- **Desktop:** Electron + Chromium, tabs, downloads, workspaces, Split View, ephemeral tabs, per-site Auto-Shred, reader mode, browsing history, privacy tools and Manifest V3 extension loading. Built-in pages include `bolt://history`, `bolt://privacy`, `bolt://help` and `bolt://quit`.
+- **Android:** native browser chrome powered by Mozilla GeckoView (the Firefox engine), with tabs, isolated private-mode ephemeral tabs, navigation, bookmarks, history and GeckoView WebExtensions.
 - **Hosted start page:** lightweight PWA in `mobile/`.
 
 ## Android browser
@@ -31,6 +31,14 @@ Important compatibility notes:
 **Automatic updates:** Windows desktop builds check GitHub Releases in the background, download published updates automatically, and show a **Restart & install** button in **Menu → About** when an update is ready. Install the latest updater-enabled setup once from the Windows installer workflow; older installations do not contain the updater and need this one-time reinstall. Future versions are delivered without rerunning the setup file. To publish an update, increment `version` in `package.json`, push a matching version tag such as `v1.0.2`, and the tagged-release workflow builds and publishes the installer plus `latest.yml` update metadata. Updates are currently enabled for packaged Windows builds (NSIS); development builds and macOS/Linux are not auto-updated.
 
 For development, install Node.js 20+, then run `npm install` and `npm start`. See `extensions/README.md` for desktop extension instructions.
+
+## Split View and temporary browsing
+
+**Desktop Split View:** Right-click a tab and choose **Open in Split View**, or use the toolbar's **Split** button to pair the active tab with another tab in the current workspace. Drag the vertical divider to resize the panes. Clicking either pane makes it active for the address bar, navigation controls and keyboard shortcuts. Use **Swap** or **Exit split** in the toolbar to change the layout.
+
+**Ephemeral tabs:** Choose **New ephemeral tab** from the desktop menu. It uses a unique, non-persistent Electron session partition; its cookies, local storage, IndexedDB and cache are not written to a persistent browser profile. The tab is excluded from history, session restoration and browser backups, and its temporary session data is cleared when it closes. Android offers **New ephemeral tab** in the menu using GeckoView private mode; closing that session discards its private browsing state.
+
+**Auto-Shred on Close:** On desktop, open the Privacy dashboard or `bolt://privacy` while viewing a website and enable **Auto-Shred on Close** for that origin. Bolt clears that origin's stored site data after its last open tab closes. The preference is kept locally; the site's cookies and storage are not. This is origin-scoped cleanup, not a secure-erasure guarantee for every copy held by the operating system, the website, or remote services.
 
 ## Hosted start page
 
