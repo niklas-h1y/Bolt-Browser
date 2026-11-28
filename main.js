@@ -211,10 +211,25 @@ app.on('open-url', (event, url) => { event.preventDefault(); handleExternalProto
 function attachDevToolsShortcut(webContents) {
   if (!webContents || webContents.isDestroyed()) return;
   webContents.on('before-input-event', (event, input) => {
-    if (input.type === 'keyDown' && input.key === 'F12') {
+    if (input.type !== 'keyDown') return;
+    if (input.key === 'F12') { event.preventDefault(); if (!webContents.isDestroyed()) webContents.toggleDevTools(); return; }
+    const entry = [...tabs.entries()].find(([, item]) => item.view.webContents === webContents);
+    if (!entry) return;
+    const [id, item] = entry;
+    focusTabPane(id);
+    const mod = Boolean(input.control || input.meta), key = String(input.key || '').toLowerCase();
+    if (mod && key === 'l') { event.preventDefault(); send('focus-address', true); return; }
+    if (mod && key === 't') {
       event.preventDefault();
-      if (!webContents.isDestroyed()) webContents.toggleDevTools();
+      const options = { workspace: item.workspace || activeWorkspace };
+      if (item.ephemeral) options.ephemeral = true; else if (item.incognito) options.incognito = true;
+      createTab('bolt://newtab', options); return;
     }
+    if (mod && input.shift && key === 'e') { event.preventDefault(); createTab('bolt://newtab', { workspace: item.workspace || activeWorkspace, ephemeral: true }); return; }
+    if (mod && key === 'w') { event.preventDefault(); closeTab(id); return; }
+    if ((mod && key === 'r') || input.key === 'F5') { event.preventDefault(); webContents.reload(); return; }
+    if (input.alt && input.key === 'ArrowLeft' && webContents.navigationHistory.canGoBack()) { event.preventDefault(); webContents.navigationHistory.goBack(); return; }
+    if (input.alt && input.key === 'ArrowRight' && webContents.navigationHistory.canGoForward()) { event.preventDefault(); webContents.navigationHistory.goForward(); }
   });
 }
 
@@ -359,6 +374,10 @@ function layoutViews() {
 function focusTabPane(id) {
   if (!tabs.has(id) || !splitView || (id !== splitView.left && id !== splitView.right)) return;
   activeTabId = id; splitView.activePane = id === splitView.left ? 'left' : 'right';
+  const item = tabs.get(id), wc = item?.view.webContents;
+  if (extensionManager && wc && wc.session === browserSession() && !item.incognito && !item.ephemeral && (item.workspace || 'Personal') === 'Personal') {
+    try { extensionManager.selectTab(wc); } catch (error) { console.warn('Could not select extension tab:', error.message); }
+  }
   sendActivePageState(id); sendSplitState(); publishTabs();
 }
 function activate(id) {
