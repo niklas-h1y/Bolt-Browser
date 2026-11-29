@@ -30,6 +30,9 @@ jobs:
       - name: Check JavaScript syntax
         run: node --check main.js && node --check preload.js && node --check preload.bundle.js && node --check permissions.js
 
+      - name: Launch Electron runtime smoke test
+        run: node scripts/smoke-launch.cjs
+
       - name: Build and publish installer plus update metadata
         run: npm run dist:win -- --publish always
         env:
