@@ -29,6 +29,22 @@ jobs:
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build debug APK
         run: gradle assembleDebug
+      - name: Launch Android app on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb shell am force-stop com.bolt.browser
+            adb shell am start -W -n com.bolt.browser/.MainActivity
+            sleep 8
+            adb shell pidof com.bolt.browser
+            adb shell dumpsys activity activities | grep -q 'com.bolt.browser/.MainActivity'
+
       - uses: actions/upload-artifact@v4
         with:
           name: bolt-browser-android-debug
