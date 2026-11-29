@@ -23,6 +23,11 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install Electron runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgtk-3-0 libnss3 libxss1 libasound2t64 libgbm1 libatk-bridge2.0-0 libdrm2 libxkbcommon0
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
@@ -35,6 +40,9 @@ jobs:
           node --check preload.js
           node --check preload.bundle.js
           node --check permissions.js
+
+      - name: Launch Electron runtime smoke test
+        run: xvfb-run -a node scripts/smoke-launch.cjs
 
       - name: Build AppImage
         run: npx electron-builder --linux AppImage --x64 --publish never
