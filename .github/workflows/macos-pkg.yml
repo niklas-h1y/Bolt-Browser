@@ -36,6 +36,9 @@ jobs:
           node --check preload.bundle.js
           node --check permissions.js
 
+      - name: Launch Electron runtime smoke test
+        run: node scripts/smoke-launch.cjs
+
       - name: Build Intel PKG installer
         run: npx electron-builder --mac pkg --x64 --publish never
 
