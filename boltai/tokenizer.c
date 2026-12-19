@@ -186,7 +186,7 @@ static size_t utf8_encode(uint32_t cp, char out[5]) {
 }
 
 static uint32_t byte_to_unicode(unsigned char b) {
-    if ((b >= 33 && b <= 126) || (b >= 161 && b <= 172) || (b >= 174 && b <= 255))
+    if ((b >= 33 && b <= 126) || (b >= 161 && b <= 172) || b >= 174)
         return b;
     unsigned int offset = 0;
     for (unsigned int i = 0; i < (unsigned int)b; ++i) {
