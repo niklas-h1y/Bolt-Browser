@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { BoltSearchIndex } = require('../bolt-search-index');
-const { BoltWebCrawler, isAllowedUrl, isPublicAddress, parseRobots } = require('../bolt-web-crawler');
+const { BoltWebCrawler, isAllowedUrl, isPublicAddress, parseRobots, parseSitemap } = require('../bolt-web-crawler');
 
 function response(status, body = '', headers = {}) {
   const values = Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]));
@@ -19,7 +19,7 @@ test('robots parser applies the longest matching allow/disallow rule', () => {
   const policy = parseRobots('User-agent: *\nDisallow: /private\nAllow: /private/public\n');
   assert.equal(policy.allowed('/public'), true);
   assert.equal(policy.allowed('/private/page'), false);
-  assert.equal(policy.allowed('/private/public/page'), true);
+  assert.equal(policy.allowed('/private/public/page'), true);\n  assert.deepEqual(policy.sitemaps, ['https://example.com/sitemap.xml']);
 });
 
 test('rejects local hosts and non-public IP addresses', () => {
@@ -86,4 +86,15 @@ test('does not follow redirects to a different origin', async () => {
   });
   const result = await crawler.crawl('https://example.com/');
   assert.match(result.errors[0].message, /cross-origin redirect/);
+});
+
+test('parses only same-origin sitemap locations', () => {
+  const locations = parseSitemap(
+    '<urlset><url><loc>https://example.com/a</loc></url><url><loc>/b?x=1&amp;y=2</loc></url><url><loc>https://other.example/private</loc></url></urlset>',
+    'https://example.com/'
+  );
+  assert.deepEqual(locations, [
+    'https://example.com/a',
+    'https://example.com/b?x=1&y=2'
+  ]);
 });
