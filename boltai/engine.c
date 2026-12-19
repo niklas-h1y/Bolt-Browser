@@ -91,6 +91,25 @@ void bolt_rope_f32(float *x, size_t dimensions, size_t position,
     }
 }
 
+/* Qwen/Llama-style RoPE: rotate the first and second halves as pairs. */
+void bolt_rope_split_half_f32(float *x, size_t dimensions, size_t position,
+                              float theta) {
+    if (!x || dimensions < 2 || (dimensions & 1u) || !(theta > 0.0f) ||
+        !isfinite(theta)) return;
+    const size_t half = dimensions / 2;
+    for (size_t i = 0; i < half; ++i) {
+        const float frequency =
+            1.0f / powf(theta, 2.0f * (float)i / (float)dimensions);
+        const float angle = (float)position * frequency;
+        const float cosine = cosf(angle);
+        const float sine = sinf(angle);
+        const float first = x[i];
+        const float second = x[i + half];
+        x[i] = first * cosine - second * sine;
+        x[i + half] = first * sine + second * cosine;
+    }
+}
+
 void bolt_quantize_q8_0(const float *input, signed char *output,
                         float *scale, size_t n) {
     if (!input || !output || !scale || n == 0) return;
