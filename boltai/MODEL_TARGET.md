@@ -31,8 +31,15 @@ Values below are taken from the model's official `config.json`:
 | RoPE theta | 5,000,000 |
 | Activation | SiLU |
 | Embedding weights | Tied |
+| Weight dtype | BF16 (`bfloat16`) |
+| BOS token ID | 151643 |
+| EOS token ID | 151645 |
 
 The maximum configured context is not a promise that BoltAI will allocate or support that context by default. Runtime context must be bounded by available memory and verified performance.
+
+## Weight and tokenizer assets
+
+The official repository currently publishes three sharded `safetensors` weight files, a `model.safetensors.index.json`, `tokenizer.json`, `tokenizer_config.json`, `vocab.json`, and `merges.txt`. The config declares BF16 weights, so the native loader must convert or compute directly from BF16 without requiring an 8+ GB FP32 copy. The tokenizer configuration identifies `Qwen2Tokenizer`; it defines the chat template and added-token IDs, including the message boundary tokens. The existing byte-level BPE C module is only a low-level primitive and is not yet a complete Qwen tokenizer.
 
 ## Implementation implications
 
@@ -40,8 +47,9 @@ The maximum configured context is not a promise that BoltAI will allocate or sup
 2. Implement the Qwen3 decoder block: input RMSNorm, Q/K/V projections, per-head Q/K RMSNorm, split-half RoPE, GQA, output projection, post-attention RMSNorm, gated MLP (gate/up projections, SiLU, elementwise product, down projection), and residual connections. **Initial single-token decode block implemented** in `transformer.c`.
 3. Support the model's tied token embedding and output projection behavior.
 4. Implement a config-driven model loader; do not hard-code the dimensions above into tensor kernels.
-5. Match the official tokenizer and chat template exactly, including special-token IDs and stop-token behavior.
-6. Validate intermediate tensors and logits against reference outputs before enabling user-facing generation.
+5. Match the official Qwen2 tokenizer assets and chat template exactly, including added-token matching, message boundary IDs, and stop-token behavior.
+6. Load all safetensors shards using the index file, validate tensor names/shapes/dtypes/offsets, and support BF16 weights without a full FP32 duplicate.
+7. Validate intermediate tensors and logits against reference outputs before enabling user-facing generation.
 
 ## Official references
 
