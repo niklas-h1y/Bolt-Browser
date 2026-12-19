@@ -24,7 +24,7 @@ int main(void) {
 
     bolt_safetensors weights = {0};
     assert(bolt_safetensors_open(&weights, "build/test.safetensors"));
-    assert(bolt_safetensors_tensor_count(&weights) == 1);
+    assert(bolt_safetensors_tensor_count(&weights) == 2);
     const bolt_safetensors_tensor *tensor = bolt_safetensors_find(&weights, "weight");
     assert(tensor && tensor->dtype == BOLT_SAFE_DTYPE_BF16);
     assert(tensor->rank == 1 && tensor->shape[0] == 2);
