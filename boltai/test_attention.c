@@ -20,6 +20,9 @@ static void test_cache_and_multihead_attention(void) {
     const float keys_b[] = {0, 1, 1, 0};
     const float values_b[] = {0, 20, 20, 0};
     assert(bolt_kv_cache_append(&cache, keys_a, values_a));
+    const float invalid_keys[] = {NAN, 0, 0, 1};
+    assert(!bolt_kv_cache_append(&cache, invalid_keys, values_a));
+    assert(cache.length == 1);
     assert(bolt_kv_cache_append(&cache, keys_b, values_b));
     assert(cache.length == 2);
     assert(!bolt_kv_cache_append(&cache, keys_a, values_a));
@@ -29,6 +32,9 @@ static void test_cache_and_multihead_attention(void) {
     float scores[4] = {0};
     assert(!bolt_multihead_attention_f32(query, &cache, output, scores, 3));
     assert(bolt_multihead_attention_f32(query, &cache, output, scores, 4));
+    const float invalid_query[] = {1, INFINITY, 1, 0};
+    assert(!bolt_multihead_attention_f32(invalid_query, &cache, output,
+                                         scores, 4));
 
     const float p_high = 1.0f / (1.0f + expf(-1.0f / sqrtf(2.0f)));
     const float p_low = 1.0f - p_high;
