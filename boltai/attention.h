@@ -49,6 +49,19 @@ int bolt_multihead_attention_f32(const float *query,
                                  float *output, float *scores,
                                  size_t score_capacity);
 
+/*
+ * Grouped-query attention (GQA). query/output are
+ * [query_head_count][head_dimension], while the cache stores
+ * [token][kv_head_count][head_dimension]. Query heads are assigned
+ * evenly to KV heads. query_head_count must be a multiple of KV heads.
+ * scores must hold query_head_count * cache->length floats.
+ */
+int bolt_grouped_query_attention_f32(const float *query,
+                                     const bolt_kv_cache *cache,
+                                     size_t query_head_count,
+                                     float *output, float *scores,
+                                     size_t score_capacity);
+
 #ifdef __cplusplus
 }
 #endif
