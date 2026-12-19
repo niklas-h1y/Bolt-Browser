@@ -100,8 +100,8 @@ static int load_vocab(tokenizer_impl *impl, const char *path) {
     qsort(impl->by_text, impl->vocab_count, sizeof(*impl->by_text), compare_text);
     qsort(impl->by_id, impl->vocab_count, sizeof(*impl->by_id), compare_id);
     for (size_t i = 1; i < impl->vocab_count; ++i) {
-        if (impl->by_text[i - 1].id == impl->by_text[i].id ||
-            strcmp(impl->by_text[i - 1].text, impl->by_text[i].text) == 0)
+        if (strcmp(impl->by_text[i - 1].text, impl->by_text[i].text) == 0 ||
+            impl->by_id[i - 1].id == impl->by_id[i].id)
             return 0;
     }
     return 1;
@@ -132,7 +132,14 @@ static int load_merges(tokenizer_impl *impl, const char *path) {
         entry->left = copy_string(line);
         entry->right = copy_string(tab);
         entry->rank = impl->merge_count;
-        if (!entry->left || !entry->right) { fclose(file); return 0; }
+        if (!entry->left || !entry->right) {
+            free(entry->left);
+            free(entry->right);
+            entry->left = NULL;
+            entry->right = NULL;
+            fclose(file);
+            return 0;
+        }
         ++impl->merge_count;
     }
     int ok = !ferror(file);
@@ -258,6 +265,7 @@ int bolt_tokenizer_encode_piece(const bolt_tokenizer *tokenizer,
         }
         ++count;
     }
+    int merge_ok = 1;
     while (count > 1) {
         size_t best = SIZE_MAX, best_rank = SIZE_MAX;
         for (size_t i = 0; i + 1 < count; ++i) {
@@ -266,9 +274,9 @@ int bolt_tokenizer_encode_piece(const bolt_tokenizer *tokenizer,
         }
         if (best == SIZE_MAX) break;
         size_t a = strlen(symbols[best]), b = strlen(symbols[best + 1]);
-        if (a > SIZE_MAX - b - 1) { best = SIZE_MAX; break; }
+        if (a > SIZE_MAX - b - 1) { merge_ok = 0; break; }
         char *joined = (char *)malloc(a + b + 1);
-        if (!joined) { best = SIZE_MAX; break; }
+        if (!joined) { merge_ok = 0; break; }
         memcpy(joined, symbols[best], a);
         memcpy(joined + a, symbols[best + 1], b + 1);
         free(symbols[best]); free(symbols[best + 1]);
@@ -276,7 +284,7 @@ int bolt_tokenizer_encode_piece(const bolt_tokenizer *tokenizer,
         for (size_t i = best + 1; i + 1 < count; ++i) symbols[i] = symbols[i + 1];
         --count;
     }
-    int ok = 1;
+    int ok = merge_ok;
     *output_count = count;
     if (output_capacity < count || (count && !output)) ok = 0;
     if (ok) {
