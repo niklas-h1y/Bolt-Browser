@@ -16,7 +16,7 @@ function response(status, body = '', headers = {}) {
 }
 
 test('robots parser applies the longest matching allow/disallow rule', () => {
-  const policy = parseRobots('User-agent: *\\nDisallow: /private\\nAllow: /private/public\\nSitemap: https://example.com/sitemap.xml\\n');
+  const policy = parseRobots('User-agent: *\nDisallow: /private\nAllow: /private/public\nSitemap: https://example.com/sitemap.xml\n');
   assert.equal(policy.allowed('/public'), true);
   assert.equal(policy.allowed('/private/page'), false);
   assert.equal(policy.allowed('/private/public/page'), true);
