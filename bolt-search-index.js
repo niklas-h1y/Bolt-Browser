@@ -81,6 +81,7 @@ class BoltSearchIndex {
   }
 
   _insert(document) {
+    this._averageLength = null;
     const previous = this.documents.get(document.id);
     if (previous) this._removeTerms(previous);
     this.documents.set(document.id, document);
@@ -126,6 +127,7 @@ class BoltSearchIndex {
     if (!document) return false;
     this._removeTerms(document);
     this.documents.delete(id);
+    this._averageLength = null;
     return true;
   }
 
