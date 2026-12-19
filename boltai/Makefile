@@ -17,7 +17,7 @@ $(PREFIX)/model_config.o: model_config.c model_config.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_config.c -o $@
 $(PREFIX)/tokenizer.o: tokenizer.c tokenizer.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c tokenizer.c -o $@
-$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o $(PREFIX)/generation_config.o $(PREFIX)/sampling.o
+$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o $(PREFIX)/generation_config.o $(PREFIX)/sampling.o $(PREFIX)/model_index.o
 	ar rcs $@ $^
 $(PREFIX)/test_engine: test_engine.c engine.c engine.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_engine.c engine.c -lm -o $@
@@ -39,7 +39,11 @@ $(PREFIX)/sampling.o: sampling.c sampling.h generation_config.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c sampling.c -o $@
 $(PREFIX)/test_sampling: test_sampling.c sampling.c generation_config.c sampling.h generation_config.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_sampling.c sampling.c generation_config.c -lm -o $@
-test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer $(PREFIX)/test_model_config $(PREFIX)/test_tokenizer $(PREFIX)/test_safetensors $(PREFIX)/test_sampling
+$(PREFIX)/model_index.o: model_index.c model_index.h | $(PREFIX)
+	$(CC) $(CFLAGS) -c model_index.c -o $@
+$(PREFIX)/test_model_index: test_model_index.c model_index.c model_index.h | $(PREFIX)
+	$(CC) $(CFLAGS) test_model_index.c model_index.c -o $@
+test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer $(PREFIX)/test_model_config $(PREFIX)/test_tokenizer $(PREFIX)/test_safetensors $(PREFIX)/test_sampling $(PREFIX)/test_model_index
 	./$(PREFIX)/test_engine
 	./$(PREFIX)/test_attention
 	./$(PREFIX)/test_transformer
@@ -47,5 +51,6 @@ test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer 
 	./$(PREFIX)/test_tokenizer
 	./$(PREFIX)/test_safetensors
 	./$(PREFIX)/test_sampling
+	./$(PREFIX)/test_model_index
 clean:
 	rm -rf $(PREFIX)
