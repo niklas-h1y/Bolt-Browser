@@ -277,7 +277,11 @@ async function runChat(prompt, page, event) {
   return result.text || 'BoltAI returned an empty response.';
 }
 
-app.whenReady().then(ensureAi);
+if (process.env.BOLTAI_SKIP_SETUP === '1') {
+  publishAi({ status: 'idle', message: 'Native BoltAI setup skipped for runtime smoke test.', percent: 0 });
+} else {
+  app.whenReady().then(ensureAi);
+}
 app.on('before-quit', () => {
   if (provider) provider.dispose();
   provider = null;

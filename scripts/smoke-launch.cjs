@@ -38,7 +38,7 @@ async function main() {
     '.'
   ], {
     cwd: process.cwd(),
-    env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1' },
+    env: { ...process.env, ELECTRON_DISABLE_SECURITY_WARNINGS: '1', BOLTAI_SKIP_SETUP: '1' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
 
