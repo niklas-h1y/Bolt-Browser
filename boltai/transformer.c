@@ -113,6 +113,7 @@ int bolt_transformer_block_f32(const bolt_transformer_config *c,
         cache->head_count != c->kv_head_count ||
         cache->head_dimension != c->head_dimension ||
         cache->length >= cache->capacity ||
+        position != cache->length ||
         s->hidden_size != c->hidden_size ||
         s->intermediate_size != c->intermediate_size ||
         s->query_size != q_size || s->kv_size != kv_size ||
