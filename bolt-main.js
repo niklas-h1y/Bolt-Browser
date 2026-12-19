@@ -1,5 +1,6 @@
 require('./main.js');
 const {app,ipcMain,dialog,BrowserWindow,net}=require('electron');
+const extractZip = require('extract-zip');
 const {spawn}=require('node:child_process');const crypto=require('node:crypto');const fs=require('node:fs');const os=require('node:os');const path=require('node:path');
 const MODEL=process.env.BOLTAI_MODEL||'qwen2.5:1.5b';let busy=0;
 const https=require('node:https');let aiState={status:'preparing',message:'Preparing BoltAI…',percent:0};let ollamaExe=null,ollamaServer=null,setupPromise=null;
