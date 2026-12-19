@@ -54,7 +54,15 @@ async function handleBoltProtocol(request) {
   catch (_) { return new Response('Invalid Bolt URL', { status: 400 }); }
   if (host === 'quit') { app.quit(); return new Response('Bolt Browser is closing.', { status: 200 }); }
   const file = host === 'newtab' ? 'newtab.html' : host === 'search' ? 'search.html' : host === 'extensions' ? 'extensions.html' : ['history', 'privacy', 'help'].includes(host) ? 'internal.html' : null;
-  if (!file) return new Response('Unknown Bolt internal page', { status: 404 });
+  if (!file) {
+    try {
+      const html = await fs.promises.readFile(path.join(__dirname, 'bolt-error.html'), 'utf8');
+      return new Response(html, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    } catch (error) {
+      console.error('Could not load Bolt not-found page:', error);
+      return new Response('Bolt page not found.', { status: 404 });
+    }
+  }
   try {
     const html = await fs.promises.readFile(path.join(__dirname, file), 'utf8');
     return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
@@ -459,13 +467,13 @@ function internalPageForUrl(value) {
   return 'unsupported';
 }
 function isExtensionsUrl(value) { return internalPageForUrl(value) === 'extensions'; }
-function loadInternalPage(webContents, page) {
+function loadInternalPage(webContents, page, requestedUrl = '') {
   if (!webContents || webContents.isDestroyed()) return;
   if (page === 'quit') { app.quit(); return; }
   const file = page === 'extensions' ? 'extensions.html' : page === 'newtab' ? 'newtab.html' : ['history', 'privacy', 'help'].includes(page) ? 'internal.html' : null;
   if (file === 'internal.html') webContents.loadFile(path.join(__dirname, file), { query: { page } });
   else if (file) webContents.loadFile(path.join(__dirname, file));
-  else webContents.executeJavaScript(`document.body.innerHTML = '<main style="font:16px system-ui;padding:40px;color:#ddd;background:#10131b"><h1>Page not available</h1><p>This Chrome internal page is not implemented in Bolt Browser.</p><p>Try <code>chrome://extensions</code> to manage extensions.</p></main>'`).catch(() => {});
+  else if (page === 'unsupported') webContents.loadFile(path.join(__dirname, 'bolt-error.html'), { query: { address: requestedUrl || webContents.getURL() || '' } }).catch(error => console.error('Could not load Bolt not-found page:', error));
 }
 function openExtensionsPage(webContents) { loadInternalPage(webContents, 'extensions'); }
 function navigateTo(input) {
@@ -616,7 +624,7 @@ function createTab(url = 'bolt://newtab', options = {}) {
   }
   else if (['history', 'privacy', 'help', 'quit'].includes(internalPageForUrl(url))) loadInternalPage(wc, internalPageForUrl(url));
   else if (internalPageForUrl(url) === 'extensions') openExtensionsPage(wc);
-  else if (internalPageForUrl(url) === 'unsupported') loadInternalPage(wc, 'unsupported');
+  else if (internalPageForUrl(url) === 'unsupported') loadInternalPage(wc, 'unsupported', url);
   else wc.loadURL(navigateTo(url));
   return id;
 }
@@ -955,7 +963,7 @@ ipcMain.handle('tab:navigate', (_e, input) => {
   const page = internalPageForUrl(input);
   if (page === 'quit') app.quit();
   else if (page && page !== 'unsupported') loadInternalPage(item.view.webContents, page);
-  else if (page === 'unsupported') loadInternalPage(item.view.webContents, 'unsupported');
+  else if (page === 'unsupported') loadInternalPage(item.view.webContents, 'unsupported', input);
   else item.view.webContents.loadURL(navigateTo(input));
 });
 ipcMain.handle('tab:back', event => { if (!isAppUiSender(event)) throw new Error('Browser UI access denied.'); const wc = tabs.get(activeTabId)?.view.webContents; if (wc?.navigationHistory.canGoBack()) wc.navigationHistory.goBack(); });
