@@ -1,0 +1,21 @@
+services:
+  bolt-search:
+    build:
+      context: .
+      dockerfile: Dockerfile.search
+    ports:
+      - "${BOLT_SEARCH_BIND:-127.0.0.1}:8787:8787"
+    environment:
+      BOLT_SEARCH_PORT: "8787"
+      BOLT_SEARCH_DATA: /data/bolt-search-index.json
+      BOLT_SEARCH_ADMIN_TOKEN: ${BOLT_SEARCH_ADMIN_TOKEN:?Set BOLT_SEARCH_ADMIN_TOKEN to a random secret of at least 32 characters}
+    volumes:
+      - bolt-search-data:/data
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+volumes:
+  bolt-search-data:
