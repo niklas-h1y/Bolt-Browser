@@ -92,7 +92,7 @@ function parseSitemap(xml, baseUrl) {
   const base = new URL(baseUrl);
   const locations = [];
   const seen = new Set();
-  const expression = /<loc\\b[^>]*>([\\s\\S]*?)<\\/loc\\s*>/gi;
+  const expression = /<loc\b[^>]*>([\s\S]*?)<\/loc\s*>/gi;
   let match;
   while ((match = expression.exec(String(xml || ''))) && locations.length < 1000) {
     const value = match[1].replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
@@ -213,6 +213,17 @@ class BoltWebCrawler {
         const { response, url } = await this._politeRequest(item.url);
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const contentType = response.headers?.get?.('content-type') || '';
+        if (item.sitemap) {
+          if (!/xml|text\/plain/i.test(contentType)) { result.skipped++; continue; }
+          const xml = await response.text();
+          if (Buffer.byteLength(xml, 'utf8') > MAX_HTML_BYTES) { result.skipped++; continue; }
+          for (const location of parseSitemap(xml, item.origin)) {
+            if (seen.has(location)) continue;
+            seen.add(location);
+            queue.push({ url: location, depth: 0, origin: item.origin });
+          }
+          continue;
+        }
         if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
           result.skipped++;
           continue;
