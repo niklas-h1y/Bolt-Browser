@@ -69,14 +69,15 @@ static void test_single_token_block(void) {
     assert(cache.length == 1);
 
     /* With zero Q/K, attention returns the projected value for this token.
-       The attention projection is identity and the MLP branch is zero. */
+       Both query heads share the single KV head, so the two-value context
+       is concatenated twice. The attention projection is identity and MLP is zero. */
     const double rms = sqrt((1.0 + 4.0 + 9.0 + 16.0) / 4.0 + 1e-6);
     const float expected0 = 1.0f + (float)(1.0 / rms);
     const float expected1 = 2.0f + (float)(2.0 / rms);
     assert(near(output[0], expected0));
     assert(near(output[1], expected1));
-    assert(near(output[2], 3.0f));
-    assert(near(output[3], 4.0f));
+    assert(near(output[2], expected0 + 2.0f));
+    assert(near(output[3], expected1 + 2.0f));
 
     /* In-place decode is supported and appends exactly one cache position. */
     float in_place[] = {1, 2, 3, 4};
