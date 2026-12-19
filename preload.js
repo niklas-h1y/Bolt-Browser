@@ -1,7 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
 if (window.location.protocol === 'bolt:' && window.location.hostname === 'search') {
   contextBridge.exposeInMainWorld('boltSearch', {
-    search: query => invoke('search:query', query)
+    search: query => invoke('search:query', query),
+    getEndpoint: () => invoke('search:get-endpoint'),
+    configure: endpoint => invoke('search:configure', endpoint)
   });
 }
 
