@@ -17,7 +17,7 @@ $(PREFIX)/model_config.o: model_config.c model_config.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_config.c -o $@
 $(PREFIX)/tokenizer.o: tokenizer.c tokenizer.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c tokenizer.c -o $@
-$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o
+$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o $(PREFIX)/safetensors.o
 	ar rcs $@ $^
 $(PREFIX)/test_engine: test_engine.c engine.c engine.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_engine.c engine.c -lm -o $@
@@ -29,11 +29,16 @@ $(PREFIX)/test_model_config: test_model_config.c model_config.c model_config.h |
 	$(CC) $(CFLAGS) test_model_config.c model_config.c -lm -o $@
 $(PREFIX)/test_tokenizer: test_tokenizer.c tokenizer.c tokenizer.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_tokenizer.c tokenizer.c -o $@
-test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer $(PREFIX)/test_model_config $(PREFIX)/test_tokenizer
+$(PREFIX)/safetensors.o: safetensors.c safetensors.h | $(PREFIX)
+	$(CC) $(CFLAGS) -c safetensors.c -o $@
+$(PREFIX)/test_safetensors: test_safetensors.c safetensors.c safetensors.h | $(PREFIX)
+	$(CC) $(CFLAGS) test_safetensors.c safetensors.c -o $@
+test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer $(PREFIX)/test_model_config $(PREFIX)/test_tokenizer $(PREFIX)/test_safetensors
 	./$(PREFIX)/test_engine
 	./$(PREFIX)/test_attention
 	./$(PREFIX)/test_transformer
 	./$(PREFIX)/test_model_config
 	./$(PREFIX)/test_tokenizer
+	./$(PREFIX)/test_safetensors
 clean:
 	rm -rf $(PREFIX)
