@@ -32,7 +32,7 @@ void bolt_softmax_f32(float *x, size_t n) {
     if (!x || n == 0) return;
 
     size_t positive_infinities = 0;
-    float maximum = -FLT_MAX;
+    float maximum = -INFINITY;
     for (size_t i = 0; i < n; ++i) {
         if (isnan(x[i])) return;
         if (x[i] == INFINITY) ++positive_infinities;
