@@ -82,3 +82,11 @@ test('unknown Bolt internal URLs show the Bolt not-found page with the requested
   assert.match(notFound, /new URLSearchParams\(location\.search\)\.get\('address'\)/);
   assert.doesNotMatch(main, /This Chrome internal page is not implemented in Bolt Browser/);
 });
+
+test('branded Bolt Search display URLs navigate back to the internal search page', () => {
+  assert.match(main, /branded\.hostname\.toLowerCase\(\) === 'bolt\.browser\.com'/);
+  assert.match(main, /branded\.searchParams\.get\('q'\)/);
+  assert.match(main, /return 'bolt:\/\/search\?q=' \+ encodeURIComponent\(query\)/);
+  assert.match(main, /parsed\.protocol === 'bolt:' && parsed\.hostname === 'search'/);
+  assert.match(main, /return 'https:\/\/bolt\.browser\.com\/?q=' \+ encodeURIComponent\(query\)/);
+});
