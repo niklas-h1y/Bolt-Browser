@@ -44,7 +44,7 @@ let isRestoringSession = false;
 let pendingProtocolUrl = process.argv.find(arg => /^bolt:\/\//i.test(arg)) || null;
 const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
 const sessionPath = () => path.join(app.getPath('userData'), 'session.json');
-function loadSettings() { try { const saved = JSON.parse(fs.readFileSync(settingsPath(), 'utf8')); permissionSettings = { ...DEFAULT_PERMISSION_SETTINGS, ...(saved.permissions || {}) }; siteOverrides = saved.siteOverrides && typeof saved.siteOverrides === 'object' && !Array.isArray(saved.siteOverrides) ? saved.siteOverrides : {}; shieldEnabled = saved.shieldEnabled !== false; uiSettings = { ...uiSettings, ...(saved.uiSettings || {}) }; uiSettings.searchEngine = 'bolt'; workspaces = Array.isArray(saved.workspaces) ? [...new Set(saved.workspaces.filter(name => typeof name === 'string' && /^[\w -]{1,24}$/.test(name)))].slice(0, 12) : ['Personal']; if (!workspaces.length) workspaces = ['Personal']; activeWorkspace = workspaces.includes(saved.activeWorkspace) ? saved.activeWorkspace : workspaces[0]; historyEntries = Array.isArray(saved.history) ? saved.history.filter(entry => entry && typeof entry.url === 'string' && (entry.url.startsWith('http://') || entry.url.startsWith('https://'))).slice(-500) : []; } catch (_) {} }
+function loadSettings() { try { const saved = JSON.parse(fs.readFileSync(settingsPath(), 'utf8')); permissionSettings = { ...DEFAULT_PERMISSION_SETTINGS, ...(saved.permissions || {}) }; siteOverrides = saved.siteOverrides && typeof saved.siteOverrides === 'object' && !Array.isArray(saved.siteOverrides) ? saved.siteOverrides : {}; shieldEnabled = saved.shieldEnabled !== false; uiSettings = { ...uiSettings, ...(saved.uiSettings || {}) }; uiSettings.searchEngine = 'bolt'; if (uiSettings.searchServiceUrl) process.env.BOLT_SEARCH_API_URL = uiSettings.searchServiceUrl; workspaces = Array.isArray(saved.workspaces) ? [...new Set(saved.workspaces.filter(name => typeof name === 'string' && /^[\w -]{1,24}$/.test(name)))].slice(0, 12) : ['Personal']; if (!workspaces.length) workspaces = ['Personal']; activeWorkspace = workspaces.includes(saved.activeWorkspace) ? saved.activeWorkspace : workspaces[0]; historyEntries = Array.isArray(saved.history) ? saved.history.filter(entry => entry && typeof entry.url === 'string' && (entry.url.startsWith('http://') || entry.url.startsWith('https://'))).slice(-500) : []; } catch (_) {} }
 function saveSettings() { fs.mkdirSync(path.dirname(settingsPath()), { recursive: true }); fs.writeFileSync(settingsPath(), JSON.stringify({ permissions: permissionSettings, siteOverrides, shieldEnabled, uiSettings, workspaces, activeWorkspace, history: historyEntries }, null, 2), 'utf8'); }
 
 const boltProtocolSessions = new WeakSet();
@@ -837,6 +837,7 @@ ipcMain.handle('search:configure', (event, endpoint) => {
   if (typeof endpoint !== 'string' || endpoint.length > 2048) throw new Error('Enter a valid Bolt Search server URL.');
   const normalized = new URL(resolveEndpoint(endpoint)).origin;
   uiSettings.searchServiceUrl = normalized;
+  process.env.BOLT_SEARCH_API_URL = normalized;
   saveSettings();
   return normalized;
 });
