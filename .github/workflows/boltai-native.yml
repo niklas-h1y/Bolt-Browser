@@ -9,6 +9,7 @@ on:
       - "scripts/build-native-runner.cjs"
       - "boltai-preload.js"
       - "bolt-main.js"
+      - "newtab.html"
       - "scripts/export-qwen-tokenizer.js"
       - "scripts/test-export-qwen-tokenizer.js"
       - "boltai-tokenizer.js"
