@@ -77,6 +77,7 @@ async function downloadFile(fetchImpl, url, destination, metadata, onBytes) {
     if (expectedHash && hash.digest('hex').toLowerCase() !== String(expectedHash).replace(/^sha256:/i, '').toLowerCase()) {
       throw new Error('SHA-256 verification failed for ' + path.basename(destination) + '.');
     }
+    try { fs.rmSync(destination, { force: true }); } catch (_) {}
     fs.renameSync(temporary, destination);
   } catch (error) {
     try { fs.rmSync(temporary, { force: true }); } catch (_) {}
@@ -136,12 +137,17 @@ async function ensureQwen3Model(options = {}) {
   for (const required of REQUIRED_FILES) {
     if (!metadataByPath.has(required)) throw new Error('The selected model revision is missing ' + required + '.');
   }
+  if (previousRevision !== revision) {
+    fs.writeFileSync(revisionMarker, revision + '\n', 'utf8');
+  }
   const indexPath = safeModelPath(modelDirectory, 'model.safetensors.index.json');
-  if (!fs.existsSync(indexPath)) {
-    const metadata = metadataByPath.get('model.safetensors.index.json');
+  const indexMetadata = metadataByPath.get('model.safetensors.index.json');
+  const indexSize = Number(indexMetadata && indexMetadata.size);
+  if (!fs.existsSync(indexPath) ||
+      (Number.isFinite(indexSize) && indexSize > 0 && fs.statSync(indexPath).size !== indexSize)) {
     await downloadFile(fetchImpl,
       FILE_ROOT + MODEL_ID + '/resolve/' + revision + '/model.safetensors.index.json',
-      indexPath, metadata);
+      indexPath, indexMetadata);
   }
   const index = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
   const files = requiredModelFiles(index);
@@ -191,7 +197,6 @@ async function ensureQwen3Model(options = {}) {
       modelDirectory
     );
   }
-  fs.writeFileSync(revisionMarker, revision + '\\n', 'utf8');
   report({ status: 'ready', message: 'BoltAI model files are ready.', percent: 100 });
   return { modelDirectory, revision, files };
 }
