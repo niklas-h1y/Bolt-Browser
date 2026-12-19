@@ -44,7 +44,7 @@ The official repository currently publishes three sharded `safetensors` weight f
 ## Implementation implications
 
 1. Implement GQA with separate query-head and KV-head counts. Query heads are grouped evenly over KV heads. **Implemented** in `attention.c`.
-2. Implement the Qwen3 decoder block: input RMSNorm, Q/K/V projections, per-head Q/K RMSNorm, split-half RoPE, GQA, output projection, post-attention RMSNorm, gated MLP (gate/up projections, SiLU, elementwise product, down projection), and residual connections. **Initial single-token decode block implemented** in `transformer.c`.
+2. Implement the Qwen3 decoder block: input RMSNorm, Q/K/V projections, per-head Q/K RMSNorm, split-half RoPE, GQA, output projection, post-attention RMSNorm, gated MLP (gate/up projections, SiLU, elementwise product, down projection), and residual connections. **Initial single-token decode block and sequential causal prefill implemented** in `transformer.c`.
 3. Support the model's tied token embedding and output projection behavior.
 4. Implement a config-driven model loader; do not hard-code the dimensions above into tensor kernels.
 5. Match the official Qwen2 tokenizer assets and chat template exactly, including added-token matching, message boundary IDs, and stop-token behavior.

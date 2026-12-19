@@ -95,7 +95,10 @@ function parseQwen3ToolCalls(text) {
     }
     calls.push({ type: 'function', function: { name: value.name, arguments: value.arguments } });
   }
-  if (/<tool_call(?:\s|>)/.test(source) && !calls.length) {
+  const openingTags = (source.match(/<tool_call>/g) || []).length;
+  const closingTags = (source.match(/<\/tool_call>/g) || []).length;
+  if (openingTags !== closingTags ||
+      (/<tool_call(?:\s|>)/.test(source) && !calls.length)) {
     throw new Error('Model emitted an incomplete or malformed tool call.');
   }
   const content = source.replace(expression, '').trim();

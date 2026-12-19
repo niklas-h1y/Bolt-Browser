@@ -190,7 +190,7 @@ int bolt_transformer_prefill_f32(const bolt_transformer_config *config,
                                  bolt_transformer_workspace *workspace) {
     size_t total_elements;
     if (!config || !cache || !input || !output || !workspace ||
-        token_count == 0 ||
+        token_count == 0 || cache->length > cache->capacity ||
         !checked_product(token_count, config->hidden_size, &total_elements) ||
         token_count > cache->capacity - cache->length ||
         !finite_array(input, total_elements)) return 0;
