@@ -34,7 +34,7 @@ let siteOverrides = {};
 let shieldEnabled = true;
 let blockedRequestCount = 0;
 let shieldRequestListener = null;
-let uiSettings = { theme: 'bolt-dark', accent: '#b8f36b', searchEngine: 'google', startup: 'newtab', newTabBackground: 'default', newTabBackgroundImage: '', restoreSession: true };
+let uiSettings = { theme: 'bolt-dark', accent: '#b8f36b', searchEngine: 'bolt', startup: 'newtab', newTabBackground: 'default', newTabBackgroundImage: '', restoreSession: true };
 let sessionSaveTimer = null;
 let resourceMonitorTimer = null;
 let updateState = { status: 'idle' };
@@ -1017,7 +1017,7 @@ ipcMain.handle('backup:import', async event => {
   if (backup?.format !== 'bolt-browser-backup' || backup.version !== 1) throw new Error('This is not a supported Bolt Browser backup.');
   const incomingUi = backup.uiSettings && typeof backup.uiSettings === 'object' ? backup.uiSettings : {};
   const themes = ['bolt-dark','midnight-neon','oled-black','clean-light'];
-  const engines = ['google','duckduckgo','bing'];
+  const engines = ['bolt','google','duckduckgo','bing'];
   const backgrounds = ['default','aurora','ocean','sunset','forest'];
   uiSettings = {
     ...uiSettings,
