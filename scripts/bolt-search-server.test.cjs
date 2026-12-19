@@ -80,3 +80,41 @@ test('applies a per-client search rate limit', async t => {
   const responses = await Promise.all(Array.from({ length: 61 }, () => fetch(base + '/search?q=bolt')));
   assert.equal(responses.filter(response => response.status === 429).length, 1);
 });
+
+
+test('imports Common Crawl captures through an authenticated endpoint', async t => {
+  const token = 'common-crawl-admin-token-that-is-long-enough';
+  let received;
+  const importer = {
+    import: async options => {
+      received = options;
+      return { engine: 'Bolt', collection: 'CC-MAIN-test', discovered: 2, fetched: 2, indexed: 1, skipped: 1, errors: [] };
+    }
+  };
+  const { server } = createBoltSearchServer({
+    index: new BoltSearchIndex(),
+    crawler: { crawl: async () => ({}) },
+    importer,
+    adminToken: token
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const endpoint = 'http://127.0.0.1:' + server.address().port + '/import/commoncrawl';
+  const body = { patterns: ['*.wikipedia.org/*', 'developer.mozilla.org/*'], limit: 12 };
+
+  const denied = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  assert.equal(denied.status, 401);
+
+  const accepted = await fetch(endpoint, {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  assert.equal(accepted.status, 200);
+  assert.deepEqual(received, body);
+  assert.equal((await accepted.json()).indexed, 1);
+});
