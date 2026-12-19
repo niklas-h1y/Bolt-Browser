@@ -36,8 +36,8 @@ The maximum configured context is not a promise that BoltAI will allocate or sup
 
 ## Implementation implications
 
-1. Implement GQA with separate query-head and KV-head counts. Query heads are grouped evenly over KV heads.
-2. Implement the Qwen3 decoder block: input RMSNorm, Q/K/V projections, Q/K RoPE, GQA, output projection, post-attention RMSNorm, gated MLP (gate/up projections, SiLU, elementwise product, down projection), and residual connections.
+1. Implement GQA with separate query-head and KV-head counts. Query heads are grouped evenly over KV heads. **Implemented** in `attention.c`.
+2. Implement the Qwen3 decoder block: input RMSNorm, Q/K/V projections, per-head Q/K RMSNorm, split-half RoPE, GQA, output projection, post-attention RMSNorm, gated MLP (gate/up projections, SiLU, elementwise product, down projection), and residual connections. **Initial single-token decode block implemented** in `transformer.c`.
 3. Support the model's tied token embedding and output projection behavior.
 4. Implement a config-driven model loader; do not hard-code the dimensions above into tensor kernels.
 5. Match the official tokenizer and chat template exactly, including special-token IDs and stop-token behavior.
@@ -54,11 +54,13 @@ The maximum configured context is not a promise that BoltAI will allocate or sup
 
 - [x] Architecture and license reviewed.
 - [x] GQA kernel API and implementation added to BoltAI.
-- [ ] GQA tests pass on GCC, Clang, and sanitizer CI.
-- [ ] Qwen3 model configuration parser.
+- [ ] GQA and transformer-block tests pass on GCC, Clang, and sanitizer CI.
+- [x] Initial single-token Qwen3-style transformer block and bounded KV-context workspace.
+- [ ] Model-level Qwen3 configuration parser.
 - [ ] Tokenizer and chat-template compatibility.
 - [ ] Weight format and quantization support.
-- [ ] Reference-logit parity and end-to-end local inference.
+- [ ] Reference-logit parity for RoPE, normalization, attention, MLP, and full-block outputs.
+- [ ] Multi-token prefill and end-to-end local inference.
 - [ ] Hardware and memory benchmarks.
 
 Do not describe BoltAI as having loaded or run this model until the final validation items are complete.
