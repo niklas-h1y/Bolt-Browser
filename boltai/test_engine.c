@@ -65,6 +65,15 @@ static void test_rope(void) {
     assert(close_to(x[3], sinf(0.01f), 1e-6f));
 }
 
+static void test_split_half_rope(void) {
+    float x[] = {1, 1, 0, 0};
+    bolt_rope_split_half_f32(x, 4, 1, 10000.0f);
+    assert(close_to(x[0], cosf(1.0f), 1e-6f));
+    assert(close_to(x[2], sinf(1.0f), 1e-6f));
+    assert(close_to(x[1], cosf(0.01f), 1e-6f));
+    assert(close_to(x[3], sinf(0.01f), 1e-6f));
+}
+
 static void test_q8_roundtrip(void) {
     const float input[] = {-1.0f, -0.5f, 0.0f, 0.5f, 1.0f};
     signed char quantized[5] = {0};
@@ -82,6 +91,7 @@ int main(void) {
     test_softmax();
     test_silu();
     test_rope();
+    test_split_half_rope();
     test_q8_roundtrip();
     puts("BoltAI tensor kernel tests passed.");
     return 0;
