@@ -85,7 +85,47 @@ static void test_q8_roundtrip(void) {
         assert(close_to(restored[i], input[i], scale * 0.51f));
 }
 
+
+static uint16_t to_bf16(float value) {
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    return (uint16_t)(bits >> 16);
+}
+
+static void test_bf16_kernels(void) {
+    const float input[] = {1.0f, 2.0f};
+    const uint16_t matrix[] = {
+        to_bf16(3.0f), to_bf16(4.0f),
+        to_bf16(5.0f), to_bf16(6.0f)
+    };
+    float product[2] = {0};
+    assert(bolt_matmul_f32_bf16_transposed(input, matrix, product, 1, 2, 2));
+    assert(fabsf(product[0] - 11.0f) < 0.01f);
+    assert(fabsf(product[1] - 17.0f) < 0.01f);
+
+    const float norm_input[] = {3.0f, 4.0f};
+    const uint16_t norm_weight[] = {to_bf16(1.0f), to_bf16(2.0f)};
+    float norm_output[2] = {0};
+    assert(bolt_rmsnorm_bf16_f32(norm_output, norm_input, norm_weight, 2, 1e-6f));
+    assert(fabsf(norm_output[0] - 0.848528f) < 0.001f);
+    assert(fabsf(norm_output[1] - 2.262742f) < 0.001f);
+
+    const uint16_t embeddings[] = {
+        to_bf16(1.0f), to_bf16(2.0f),
+        to_bf16(3.0f), to_bf16(4.0f)
+    };
+    float embedding[2] = {0};
+    assert(bolt_embedding_lookup_bf16(embeddings, 2, 2, 1, embedding));
+    assert(fabsf(embedding[0] - 3.0f) < 0.01f);
+    assert(fabsf(embedding[1] - 4.0f) < 0.01f);
+    float logits[2] = {0};
+    assert(bolt_tied_logits_bf16(input, embeddings, 2, 2, logits));
+    assert(fabsf(logits[0] - 5.0f) < 0.01f);
+    assert(fabsf(logits[1] - 11.0f) < 0.01f);
+}
+
 int main(void) {
+    test_bf16_kernels();
     test_matmul();
     test_rmsnorm();
     test_softmax();
