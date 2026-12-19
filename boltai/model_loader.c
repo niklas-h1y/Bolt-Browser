@@ -186,7 +186,7 @@ int bolt_model_load_qwen3(bolt_model *model, const char *model_directory,
                                      parsed.config.vocabulary_size,
                                      &parsed.generation) &&
         context_capacity <= parsed.config.max_position_embeddings &&
-        vocab_path && merges_path && index_path &&
+        vocab_path && merges_path && added_path && index_path &&
         bolt_model_index_load(&parsed.index, index_path);
 
     free(config_json);
