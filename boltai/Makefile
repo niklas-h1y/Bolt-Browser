@@ -45,8 +45,6 @@ $(PREFIX)/test_model_index: test_model_index.c model_index.c model_index.h | $(P
 	$(CC) $(CFLAGS) test_model_index.c model_index.c -o $@
 $(PREFIX)/model_loader.o: model_loader.c model_loader.h model_config.h generation_config.h model_index.h safetensors.h tokenizer.h transformer.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_loader.c -o $@
-$(PREFIX)/model_loader.o: model_loader.c model_loader.h model_config.h generation_config.h model_index.h safetensors.h tokenizer.h transformer.h | $(PREFIX)
-	$(CC) $(CFLAGS) -c model_loader.c -o $@
 $(PREFIX)/model_runtime.o: model_runtime.c model_runtime.h model_loader.h sampling.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_runtime.c -o $@
 $(PREFIX)/test_model_loader: test_model_loader.c model_loader.c model_runtime.c model_config.c generation_config.c model_index.c safetensors.c tokenizer.c transformer.c attention.c engine.c memory.c sampling.c | $(PREFIX)
