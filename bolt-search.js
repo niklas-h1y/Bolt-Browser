@@ -1,9 +1,15 @@
 'use strict';
 
+function decodeCodePoint(value) {
+  if (!Number.isInteger(value) || value < 0 || value > 0x10ffff ||
+      (value >= 0xd800 && value <= 0xdfff)) return '\\uFFFD';
+  return String.fromCodePoint(value);
+}
+
 function decodeHtml(value) {
   return String(value || '')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-    .replace(/&#([0-9]+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => decodeCodePoint(parseInt(hex, 16)))
+    .replace(/&#([0-9]+);/g, (_, dec) => decodeCodePoint(parseInt(dec, 10)))
     .replace(/&amp;/gi, '&')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
