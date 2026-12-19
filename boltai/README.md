@@ -12,8 +12,11 @@ Desktop integration lives in bolt-main.js and boltai-preload.js.
 ## Python security boundary
 Python runs as the current OS user. Isolated interpreter flags, a temporary directory, a restricted environment, output caps, explicit approval, and a hard timeout reduce accidental exposure, but this is NOT an OS-level sandbox. Do not approve untrusted code. A production sandbox needs platform-specific isolation.
 
-## Native tensor-kernel foundation
-engine.c provides CPU implementations of matrix multiplication, RMSNorm, softmax, SiLU, RoPE, and Q8 quantize/dequantize. Build with make in this directory. These are initial native kernels, not a complete transformer, tokenizer, GGUF loader, or standalone text-generation runtime. Browser inference currently uses local Ollama.
+## Native engine progress
+
+**Step 1 — project foundation:** `memory.c` / `memory.h` provide checked allocation, zero-initialized allocation, overflow-checked array reallocation, string duplication, and deallocation helpers. Allocation failures are returned to the caller; helpers do not terminate the process. The Makefile builds these into `libboltai.a`.
+
+**Existing tensor-kernel foundation (Step 2 work):** `engine.c` provides CPU implementations of matrix multiplication, RMSNorm, softmax, SiLU, RoPE, and Q8 quantize/dequantize. Build with make in this directory. These are initial native kernels, not a complete transformer, tokenizer, GGUF loader, or standalone text-generation runtime. Step 2 (tensor math) has not yet been reviewed, hardened, or validated as complete. Browser inference still uses the temporary Ollama integration; removing that dependency is a later step.
 
 ## Configuration
 - BOLTAI_MODEL: local Ollama model name.
