@@ -26,7 +26,7 @@ function decodeChunkedBody(input) {
   const chunks = [];
   let cursor = 0;
   while (cursor < input.length) {
-    const lineEnd = input.indexOf(Buffer.from('\\r\\n'), cursor);
+    const lineEnd = input.indexOf(Buffer.from('\r\n'), cursor);
     if (lineEnd < 0) throw new Error('Invalid chunked archive payload.');
     const sizeText = input.subarray(cursor, lineEnd).toString('ascii').split(';', 1)[0].trim();
     if (!/^[0-9a-f]+$/i.test(sizeText)) throw new Error('Invalid chunk size in archive payload.');
