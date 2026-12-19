@@ -64,11 +64,11 @@ The official repository currently publishes three sharded `safetensors` weight f
 - [x] GQA kernel API and implementation added to BoltAI.
 - [ ] GQA and transformer-block tests pass on GCC, Clang, and sanitizer CI.
 - [x] Initial single-token Qwen3-style transformer block and bounded KV-context workspace.
-- [ ] Model-level Qwen3 configuration parser.
-- [ ] Tokenizer and chat-template compatibility.
-- [ ] Weight format and quantization support.
+- [x] Initial Qwen3 configuration field parser (strict full-JSON validation and reference-config comparison pending).
+- [ ] Byte-level BPE primitive, added-token recognition, and Qwen3 chat-template adapter implemented; exact pre-tokenizer and official reference-vector parity pending.
+- [ ] Single-shard safetensors BF16/F16/F32 reader implemented; multi-shard model mapping and quantized kernels pending.
 - [ ] Reference-logit parity for RoPE, normalization, attention, MLP, and full-block outputs.
-- [ ] Multi-token prefill and end-to-end local inference.
+- [x] Sequential causal prefill for one transformer block; full model forward, final norm/logits, sampling, and end-to-end inference pending.
 - [ ] Hardware and memory benchmarks.
 
 Do not describe BoltAI as having loaded or run this model until the final validation items are complete.

@@ -69,4 +69,4 @@ jobs:
           node-version: 22
 
       - name: Run agent runtime tests
-        run: node --test boltai/test-agent-runtime.js
+        run: node --test boltai/test-agent-runtime.js scripts/test-export-qwen-tokenizer.js
