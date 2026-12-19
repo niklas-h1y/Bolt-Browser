@@ -470,9 +470,13 @@ function isExtensionsUrl(value) { return internalPageForUrl(value) === 'extensio
 function loadInternalPage(webContents, page, requestedUrl = '') {
   if (!webContents || webContents.isDestroyed()) return;
   if (page === 'quit') { app.quit(); return; }
-  const file = page === 'extensions' ? 'extensions.html' : page === 'newtab' ? 'newtab.html' : ['history', 'privacy', 'help'].includes(page) ? 'internal.html' : null;
+  const file = page === 'extensions' ? 'extensions.html' : page === 'newtab' ? 'newtab.html' : page === 'search' ? 'search.html' : ['history', 'privacy', 'help'].includes(page) ? 'internal.html' : null;
   if (file === 'internal.html') webContents.loadFile(path.join(__dirname, file), { query: { page } });
-  else if (file) webContents.loadFile(path.join(__dirname, file));
+  else if (page === 'search') {
+    let query = {};
+    try { query = Object.fromEntries(new URL(requestedUrl || 'bolt://search').searchParams.entries()); } catch (_) {}
+    webContents.loadFile(path.join(__dirname, file), { query }).catch(error => console.error('Could not load Bolt Search page:', error));
+  } else if (file) webContents.loadFile(path.join(__dirname, file));
   else if (page === 'unsupported') webContents.loadFile(path.join(__dirname, 'bolt-error.html'), { query: { address: requestedUrl || webContents.getURL() || '' } }).catch(error => console.error('Could not load Bolt not-found page:', error));
 }
 function openExtensionsPage(webContents) { loadInternalPage(webContents, 'extensions'); }
@@ -962,6 +966,7 @@ ipcMain.handle('tab:navigate', (_e, input) => {
   if (!item) return;
   const page = internalPageForUrl(input);
   if (page === 'quit') app.quit();
+  else if (page === 'search') loadInternalPage(item.view.webContents, page, input);
   else if (page && page !== 'unsupported') loadInternalPage(item.view.webContents, page);
   else if (page === 'unsupported') loadInternalPage(item.view.webContents, 'unsupported', input);
   else item.view.webContents.loadURL(navigateTo(input));
