@@ -22,7 +22,7 @@ test('parses an archived Common Crawl HTTP response', () => {
 
 
 test('decodes chunked HTTP bodies from archived responses', () => {
-  const encoded = Buffer.from('4\\r\\nWiki\\r\\n5\\r\\npedia\\r\\n0\\r\\n\\r\\n');
+  const encoded = Buffer.from('4\r\nWiki\r\n5\r\npedia\r\n0\r\n\r\n');
   assert.equal(decodeChunkedBody(encoded).toString('utf8'), 'Wikipedia');
 });
 
