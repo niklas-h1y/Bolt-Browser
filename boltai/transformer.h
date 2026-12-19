@@ -15,6 +15,7 @@ typedef struct bolt_transformer_config {
     size_t query_head_count;
     size_t kv_head_count;
     size_t head_dimension;
+    size_t context_capacity;
     float rms_norm_epsilon;
     float rope_theta;
 } bolt_transformer_config;
@@ -50,9 +51,11 @@ typedef struct bolt_transformer_workspace {
     size_t query_size;
     size_t kv_size;
     size_t score_capacity;
+    size_t context_capacity;
 } bolt_transformer_workspace;
 
-/* Allocates reusable scratch buffers for one-token decode. */
+/* Allocates reusable scratch buffers for one-token decode, including score
+ * storage for query_head_count * context_capacity attention values. */
 int bolt_transformer_workspace_init(bolt_transformer_workspace *workspace,
                                     const bolt_transformer_config *config);
 void bolt_transformer_workspace_free(bolt_transformer_workspace *workspace);
