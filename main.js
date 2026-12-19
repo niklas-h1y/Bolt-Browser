@@ -355,7 +355,7 @@ function layoutViews() {
   if (!win || win.isDestroyed()) return;
   const { width, height } = win.getContentBounds(), top = chromeHidden ? 0 : 116;
   const viewHeight = Math.max(100, height - top - (chromeHidden ? 0 : 24));
-  const sidebarWidth = boltAiSidebarOpen ? Math.min(380, Math.max(320, Math.round(width * 0.32))) : 0;
+  const sidebarWidth = boltAiSidebarOpen ? Math.min(380, Math.max(0, width - 360)) : 0;
   const pageWidth = Math.max(180, width - sidebarWidth);
   const splitReady = Boolean(splitView && tabs.has(splitView.left) && tabs.has(splitView.right) && splitView.left !== splitView.right);
   if (splitView && !splitReady) splitView = null;
