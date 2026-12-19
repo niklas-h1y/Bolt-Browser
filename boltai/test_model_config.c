@@ -35,6 +35,30 @@ static void test_valid_config(void) {
     assert(config.tie_word_embeddings == 1);
 }
 
+static void test_root_key_and_boolean_validation(void) {
+    bolt_model_config config = {0};
+    char decoy[sizeof(valid_json) + 32];
+    strcpy(decoy, valid_json);
+    char *field = strstr(decoy, "\\\"hidden_size\\\":2560,");
+    assert(field);
+    const char replacement[] = "\\\"note\\\":\\\"\\\\\\\"hidden_size\\\\\\\":2560\\\",";
+    size_t old_length = strlen("\\\"hidden_size\\\":2560,");
+    size_t new_length = sizeof(replacement) - 1;
+    memmove(field + new_length, field + old_length, strlen(field + old_length) + 1);
+    memcpy(field, replacement, new_length);
+    assert(!bolt_model_config_parse_qwen3(decoy, &config));
+
+    char bad_boolean[sizeof(valid_json) + 8];
+    strcpy(bad_boolean, valid_json);
+    char *boolean = strstr(bad_boolean, "\\\"tie_word_embeddings\\\":true");
+    assert(boolean);
+    boolean[strlen("\\\"tie_word_embeddings\\\":true")] = 'x';
+    memmove(boolean + strlen("\\\"tie_word_embeddings\\\":true") + 1,
+            boolean + strlen("\\\"tie_word_embeddings\\\":true"),
+            strlen(boolean + strlen("\\\"tie_word_embeddings\\\":true")) + 1);
+    assert(!bolt_model_config_parse_qwen3(bad_boolean, &config));
+}
+
 static void test_reject_invalid_configs(void) {
     bolt_model_config config = {0};
     assert(!bolt_model_config_parse_qwen3(NULL, &config));
@@ -52,6 +76,7 @@ static void test_reject_invalid_configs(void) {
 
 int main(void) {
     test_valid_config();
+    test_root_key_and_boolean_validation();
     test_reject_invalid_configs();
     puts("BoltAI model config tests passed.");
     return 0;
