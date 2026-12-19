@@ -1,28 +1,40 @@
-# BoltAI local assistant
+# BoltAI
 
-Desktop integration lives in bolt-main.js and boltai-preload.js.
+BoltAI is the built-in assistant for Bolt Browser. The intended user experience is a native browser sidebar that can understand the active tab and invoke browser tools. The long-term runtime is a local native inference engine; it must not require Ollama or a hosted AI API.
 
-- Inference uses local Ollama; no hosted AI API or API key is required.
-- Default model: qwen2.5:1.5b. Override with BOLTAI_MODEL.
-- Install Ollama, then run: ollama pull qwen2.5:1.5b.
-- The BoltAI toolbar button opens the assistant. Summarize active page reads text from the focused browser tab.
-- The model may request <search>query</search>; BoltAI fetches DuckDuckGo HTML results and extracts snippets.
-- The model may request <python>...</python>; each run requires a native approval dialog, a separate Python process, a five-second timeout, and a temporary working directory.
+## Current browser integration status
 
-## Python security boundary
-Python runs as the current OS user. Isolated interpreter flags, a temporary directory, a restricted environment, output caps, explicit approval, and a hard timeout reduce accidental exposure, but this is NOT an OS-level sandbox. Do not approve untrusted code. A production sandbox needs platform-specific isolation.
+The existing browser sidebar is still connected to a **temporary legacy Ollama backend**. This is not the final architecture. Do not treat the Ollama setup as the completed BoltAI runtime, and do not remove it until the native engine has passed model-load, generation, and browser-integration tests.
 
 ## Native engine progress
 
-**Step 1 — project foundation:** `memory.c` / `memory.h` provide checked allocation, zero-initialized allocation, overflow-checked array reallocation, string duplication, and deallocation helpers.
+The `boltai/` C engine is being built independently first, then will replace the legacy backend behind the existing browser sidebar.
 
-**Step 2 — tensor math kernels:** `engine.c` implements row-major float32 matrix multiplication, RMSNorm, numerically stable softmax, SiLU, RoPE, and Q8 quantize/dequantize. `test_engine.c` covers representative outputs and numerical edge cases.
+- **Memory utilities:** `memory.c` / `memory.h` provide checked allocation helpers.
+- **Tensor kernels:** `engine.c` implements row-major float32 matrix multiplication, RMSNorm, stable softmax, SiLU, interleaved RoPE, Qwen/Llama-style split-half RoPE, and Q8 quantize/dequantize primitives.
+- **Attention:** `attention.c` / `attention.h` implement a bounded token-major KV cache, multi-head attention, and grouped-query attention (GQA).
+- **Transformer block:** `transformer.c` / `transformer.h` implement an initial Qwen3-style single-token decoder block: input RMSNorm, Q/K/V projections, per-head Q/K RMSNorm, split-half RoPE, GQA, attention output projection and residual, post-attention RMSNorm, gated SiLU MLP, and final residual.
+- **Context handling:** the transformer workspace preallocates attention scores for a configured context bound, and incremental decode requires positions to match the current KV-cache length.
 
-**Step 3 — attention and KV cache:** `attention.c` / `attention.h` add a bounded, token-major key/value cache and scaled dot-product attention across multiple heads. The cache accepts one token's projected K/V vectors per decoding step; attention reuses the accumulated context. Cache dimensions and allocation arithmetic are checked, capacity exhaustion is reported, and reset/free operations are provided. `test_attention.c` covers two-head attention, cache append/capacity/reset, invalid inputs, and scratch-buffer sizing.
+## Build and tests
 
-Build the native static library with `make` and run the C unit tests with `make test` from this directory. The test target has been added but has not been executed in this environment.
+From this directory:
 
-**Still not implemented:** transformer block orchestration, tokenizer, model file/GGUF loading, inference/generation loop, and browser integration using this native engine. The browser still uses the temporary Ollama integration; this work has not removed that dependency.
-## Configuration
-- BOLTAI_MODEL: local Ollama model name.
-- BOLTAI_PYTHON: Python executable path.
+```sh
+make clean
+make all test
+```
+
+GitHub Actions runs GCC and Clang builds with strict warnings and an AddressSanitizer/UndefinedBehaviorSanitizer test job. Check the latest workflow run before treating new code as verified.
+
+## Not yet implemented
+
+- Qwen3 model configuration parser and model-level orchestration across all transformer layers.
+- Tokenizer, exact chat template, special-token handling, and stop conditions.
+- Safetensors/GGUF weight loading and validated quantized tensor formats.
+- Final RMSNorm, tied embeddings/output head, logits, sampling, and streaming generation.
+- Multi-token prefill, optimized kernels, hardware-aware memory/context sizing, and numerical parity against a trusted reference.
+- Agent tool-call loop and secure Python execution.
+- Replacing the temporary Ollama backend with the native engine inside the BoltAI browser sidebar.
+
+The current transformer function is a low-level building block, not yet a complete model runtime and not yet connected to the browser.
