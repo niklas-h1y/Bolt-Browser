@@ -67,3 +67,16 @@ test('validates search queries and request paths', async t => {
   assert.equal((await fetch(base + '/search')).status, 400);
   assert.equal((await fetch(base + '/unknown')).status, 404);
 });
+
+test('applies a per-client search rate limit', async t => {
+  const { server } = createBoltSearchServer({
+    index: new BoltSearchIndex(),
+    crawler: { crawl: async () => ({}) },
+    adminToken: 'x'.repeat(40)
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const responses = await Promise.all(Array.from({ length: 61 }, () => fetch(base + '/search?q=bolt')));
+  assert.equal(responses.filter(response => response.status === 429).length, 1);
+});
