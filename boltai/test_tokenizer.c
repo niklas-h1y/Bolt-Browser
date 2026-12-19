@@ -9,7 +9,7 @@ int main(void) {
     assert(bolt_tokenizer_load_bpe_with_added(&tokenizer, "testdata/vocab.tsv", "testdata/merges.tsv", "testdata/added_tokens.tsv"));
     uint32_t encoded[8] = {0};
     size_t count = 0;
-    char decoded[8] = {0};
+    char decoded[64] = {0};
     size_t decoded_length = 0;
 
     const char with_special[] = "a<|special|>b";
