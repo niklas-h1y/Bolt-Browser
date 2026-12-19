@@ -16,7 +16,7 @@
     "mobile:sync": "cap sync",
     "build:preload": "esbuild boltai-preload.js --bundle --platform=node --format=cjs --external:electron --outfile=preload.bundle.js",
     "build:native": "node scripts/build-native-runner.cjs",
-    "test:search": "node --test scripts/bolt-search.test.cjs scripts/bolt-search-index.test.cjs scripts/bolt-search-crawler.test.cjs scripts/test-bolt-search-routing.cjs",
+    "test:search": "node --test scripts/bolt-search.test.cjs scripts/bolt-search-index.test.cjs scripts/bolt-search-crawler.test.cjs scripts/bolt-web-crawler.test.cjs scripts/test-bolt-search-routing.cjs",
     "test:boltai": "node --test boltai/test-agent-runtime.js boltai/model-downloader.test.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js scripts/test-native-model-provider.js scripts/test-bolt-search-routing.cjs",
     "prestart": "npm run build:preload",
     "predev": "npm run build:preload",
