@@ -35,6 +35,8 @@ int main(void) {
     assert(half && half->dtype == BOLT_SAFE_DTYPE_F16);
     assert(bolt_safetensors_read_f32(&weights, half, output, 2));
     assert(output[0] == 1.0f && output[1] > 5.9e-8f && output[1] < 6.0e-8f);
+    bolt_safetensors_tensor copied_descriptor = *tensor;
+    assert(!bolt_safetensors_read_f32(&weights, &copied_descriptor, output, 2));
     assert(!bolt_safetensors_read_f32(&weights, tensor, output, 1));
     bolt_safetensors_close(&weights);
     assert(bolt_safetensors_tensor_count(&weights) == 0);
