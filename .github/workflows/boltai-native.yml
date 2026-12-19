@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths:
       - "boltai/**"
+      - "scripts/export-qwen-tokenizer.js"
+      - "scripts/test-export-qwen-tokenizer.js"
       - ".github/workflows/boltai-native.yml"
   pull_request:
     paths:
       - "boltai/**"
+      - "scripts/export-qwen-tokenizer.js"
+      - "scripts/test-export-qwen-tokenizer.js"
       - ".github/workflows/boltai-native.yml"
   workflow_dispatch:
 
