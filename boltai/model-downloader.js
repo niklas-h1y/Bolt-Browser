@@ -118,8 +118,8 @@ async function ensureQwen3Model(options = {}) {
   try { previousRevision = fs.readFileSync(revisionMarker, 'utf8').trim(); } catch (_) {}
   if (previousRevision && previousRevision !== revision) {
     for (const name of fs.readdirSync(modelDirectory)) {
-      if (name === '.boltai-model-revision' || name === 'model-00001-of-00003.safetensors' ||
-          /^model-\\d{5}-of-\\d{5}\\.safetensors$/.test(name) ||
+      if (name === '.boltai-model-revision' ||
+          /^model-\d{5}-of-\d{5}\.safetensors$/.test(name) ||
           ['config.json', 'generation_config.json', 'model.safetensors.index.json',
            'tokenizer.json', 'vocab.tsv', 'merges.tsv', 'added_tokens.tsv',
            'added_tokens.json'].includes(name) || name.endsWith('.partial')) {
