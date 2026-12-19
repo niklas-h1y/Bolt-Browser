@@ -35,8 +35,9 @@ typedef struct bolt_safetensors {
     void *implementation;
 } bolt_safetensors;
 
-/* Opens and validates a single safetensors shard. Tensor offsets are checked
- * against the file's data section before the handle is published. */
+/* Initialize the handle as {0} before first use. Opens and validates one
+ * safetensors shard; offsets are checked against the data section. The handle
+ * owns the file stream and tensor descriptors until close. Not thread-safe. */
 int bolt_safetensors_open(bolt_safetensors *file, const char *path);
 void bolt_safetensors_close(bolt_safetensors *file);
 size_t bolt_safetensors_tensor_count(const bolt_safetensors *file);
