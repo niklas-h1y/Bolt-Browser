@@ -35,8 +35,8 @@ test('Qwen3 template renders system, user, and generation prompt', () => {
 test('Qwen3 chat template preserves message text without extra normalization', () => {
   const decomposed = 'e\u0301';
   const prompt = applyQwen3ChatTemplate([{ role: 'user', content: decomposed }]);
-  assert.match(prompt, /é/);
-  assert.equal(prompt.includes(decomposed), false);
+  assert.equal(prompt.includes(decomposed), true);
+  assert.equal(prompt.includes('é'), false);
 });
 
 test('Qwen3 template renders tool schemas and tool responses', () => {
