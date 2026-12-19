@@ -16,6 +16,10 @@ on:
       - "scripts/test-qwen3-tokenizer.js"
       - "scripts/test-native-model-provider.js"
       - "scripts/test-bolt-search-routing.cjs"
+      - "bolt-search.js"
+      - "bolt-search-index.js"
+      - "scripts/bolt-search.test.cjs"
+      - "scripts/bolt-search-index.test.cjs"
       - "scripts/test-native-runner.cjs"
       - "scripts/fake-native-runner.cjs"
       - ".github/workflows/boltai-native.yml"
@@ -93,4 +97,4 @@ jobs:
           node --check scripts/build-native-runner.cjs
 
       - name: Run agent runtime and model downloader tests
-        run: node --test boltai/test-agent-runtime.js boltai/model-downloader.test.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js scripts/test-native-model-provider.js scripts/test-bolt-search-routing.cjs
+        run: node --test boltai/test-agent-runtime.js boltai/model-downloader.test.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js scripts/test-native-model-provider.js scripts/test-bolt-search-routing.cjs scripts/bolt-search.test.cjs scripts/bolt-search-index.test.cjs
