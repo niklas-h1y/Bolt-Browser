@@ -14,7 +14,7 @@ The service listens on port 8787 by default. For a persistent container deployme
 
 ## Connect Bolt Browser
 
-Set `BOLT_SEARCH_API_URL` to the public HTTPS base URL of this service when launching Bolt Browser. The browser and BoltAI now query this Bolt API directly and reject responses that do not identify themselves as `engine: "Bolt"`. The service must be deployed and reachable before searches return results; there is deliberately no Google or DuckDuckGo fallback.
+Set `BOLT_SEARCH_API_URL` to the public HTTPS base URL of this service when launching Bolt Browser, or enter the base URL in the connection panel shown by Bolt Search when no service is configured. The browser saves that endpoint locally and shares it with BoltAI. Both query this Bolt API directly and reject responses that do not identify themselves as `engine: "Bolt"`. The service must be deployed and reachable before searches return results; there is deliberately no Google or DuckDuckGo fallback.
 
 ## API
 
