@@ -10,7 +10,7 @@ Requires Node.js 22 or newer.
 BOLT_SEARCH_ADMIN_TOKEN="$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))")" npm run search:server
 ```
 
-The service listens on port 8787 by default. Configure `BOLT_SEARCH_PORT` to change it and `BOLT_SEARCH_ADMIN_TOKEN` to set the crawler administration secret. The index is stored at `data/bolt-search-index.json` by default; set `BOLT_SEARCH_DATA` to use another path.
+The service listens on port 8787 by default. For a persistent container deployment, set `BOLT_SEARCH_ADMIN_TOKEN` and run `docker compose -f compose.search.yml up -d --build`. It binds to `127.0.0.1` by default; place it behind an HTTPS reverse proxy for public access. Set `BOLT_SEARCH_BIND=0.0.0.0` only when another container or host-facing proxy must reach it. Configure `BOLT_SEARCH_PORT` to change it and `BOLT_SEARCH_ADMIN_TOKEN` to set the crawler administration secret. The index is stored at `data/bolt-search-index.json` by default; set `BOLT_SEARCH_DATA` to use another path.
 
 ## API
 
