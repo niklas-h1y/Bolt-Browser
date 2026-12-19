@@ -62,13 +62,13 @@ The official repository currently publishes three sharded `safetensors` weight f
 
 - [x] Architecture and license reviewed.
 - [x] GQA kernel API and implementation added to BoltAI.
-- [ ] GQA and transformer-block tests pass on GCC, Clang, and sanitizer CI.
+- [x] GQA and transformer-block tests pass on GCC, Clang, and sanitizer CI.
 - [x] Initial single-token Qwen3-style transformer block and bounded KV-context workspace.
 - [x] Initial Qwen3 configuration field parser (strict full-JSON validation and reference-config comparison pending).
-- [ ] Byte-level BPE primitive, added-token recognition, and Qwen3 chat-template adapter implemented; exact pre-tokenizer and official reference-vector parity pending.
-- [ ] Single-shard safetensors BF16/F16/F32 reader implemented; multi-shard model mapping and quantized kernels pending.
+- [ ] Byte-level BPE primitive and added-token recognition implemented; exact Qwen2 pre-tokenizer, Qwen3 chat-template adapter, and official reference-vector parity pending.
+- [x] Memory-mapped safetensors shard index and BF16 Qwen3 model loader implemented; validates required tensor names, shapes, dtypes, tied embeddings, and tokenizer vocabulary size. F16/F32 model execution and quantized kernels remain pending.
 - [ ] Reference-logit parity for RoPE, normalization, attention, MLP, and full-block outputs.
-- [x] Sequential causal prefill for one transformer block; full model forward, final norm/logits, sampling, and end-to-end inference pending.
+- [x] Sequential causal prefill for one transformer block and model-level multi-layer forward pass, final RMSNorm, tied/untied logits, and autoregressive sampling runtime. Full real-model reference parity and user-facing browser integration remain pending.
 - [x] Generation configuration parser for BOS/PAD, multiple EOS IDs, temperature, top-k, and top-p; sampler kernel added (reference sampling parity pending).
 - [ ] Hardware and memory benchmarks.
 
