@@ -25,6 +25,7 @@ let overlayOpen = false;
 let extensionPopupWindows = new Map();
 let nextTabId = 1;
 let chromeHidden = false;
+let boltAiSidebarOpen = false;
 let permissionManager;
 let extensionManager;
 let permissionSettings = { ...DEFAULT_PERMISSION_SETTINGS };
@@ -354,14 +355,16 @@ function layoutViews() {
   if (!win || win.isDestroyed()) return;
   const { width, height } = win.getContentBounds(), top = chromeHidden ? 0 : 116;
   const viewHeight = Math.max(100, height - top - (chromeHidden ? 0 : 24));
+  const sidebarWidth = boltAiSidebarOpen ? Math.min(380, Math.max(320, Math.round(width * 0.32))) : 0;
+  const pageWidth = Math.max(180, width - sidebarWidth);
   const splitReady = Boolean(splitView && tabs.has(splitView.left) && tabs.has(splitView.right) && splitView.left !== splitView.right);
   if (splitView && !splitReady) splitView = null;
-  const leftWidth = splitReady ? Math.max(180, Math.min(width - 188, Math.round(width * splitView.ratio))) : width;
+  const leftWidth = splitReady ? Math.max(180, Math.min(pageWidth - 188, Math.round(pageWidth * splitView.ratio))) : pageWidth;
   for (const [id, item] of tabs) {
-    let bounds = { x: 0, y: top, width, height: viewHeight }, visible = id === activeTabId && (item.workspace || 'Personal') === activeWorkspace;
+    let bounds = { x: 0, y: top, width: pageWidth, height: viewHeight }, visible = id === activeTabId && (item.workspace || 'Personal') === activeWorkspace;
     if (splitReady) {
       if (id === splitView.left) { bounds = { x: 0, y: top, width: leftWidth, height: viewHeight }; visible = true; }
-      else if (id === splitView.right) { bounds = { x: leftWidth + 8, y: top, width: Math.max(180, width - leftWidth - 8), height: viewHeight }; visible = true; }
+      else if (id === splitView.right) { bounds = { x: leftWidth + 8, y: top, width: Math.max(180, pageWidth - leftWidth - 8), height: viewHeight }; visible = true; }
       else visible = false;
     }
     item.view.setBounds(bounds); item.view.setVisible(visible && !overlayOpen);
@@ -371,6 +374,13 @@ function layoutViews() {
     splitDividerView.setVisible(splitReady && !overlayOpen);
   }
 }
+ipcMain.handle('boltai:sidebar-toggle', (event, open) => {
+  if (!win || event.sender !== win.webContents) throw new Error('BoltAI sidebar access denied.');
+  boltAiSidebarOpen = Boolean(open);
+  layoutViews();
+  return { open: boltAiSidebarOpen };
+});
+
 function focusTabPane(id) {
   if (!tabs.has(id) || !splitView || (id !== splitView.left && id !== splitView.right)) return;
   activeTabId = id; splitView.activePane = id === splitView.left ? 'left' : 'right';
@@ -630,7 +640,7 @@ function createWindow() {
   win.on('resize', layoutViews);
   win.on('enter-full-screen', () => { chromeHidden = true; layoutViews(); send('fullscreen-changed', true); });
   win.on('leave-full-screen', () => { chromeHidden = false; layoutViews(); send('fullscreen-changed', false); });
-  win.on('closed', () => { saveSessionNow(); win = null; tabs.clear(); splitView = null; splitDividerView = null; });
+  win.on('closed', () => { saveSessionNow(); win = null; tabs.clear(); splitView = null; splitDividerView = null; boltAiSidebarOpen = false; });
   win.webContents.on('did-finish-load', () => {
     restoreSession();
     if (!resourceMonitorTimer) resourceMonitorTimer = setInterval(async () => {
