@@ -204,11 +204,6 @@ static int parse_tensor(json_parser *p, bolt_safetensors_tensor *tensor) {
     }
     if (p->cursor >= p->end || *p->cursor++ != '}' ||
         !have_dtype || !have_shape || !have_offsets) return 0;
-    int owned = 0;
-    for (size_t i = 0; i < impl->tensor_count; ++i) {
-        if (&impl->tensors[i] == tensor) { owned = 1; break; }
-    }
-    if (!owned) return 0;
     uint64_t elements = 1;
     for (size_t i = 0; i < tensor->rank; ++i) {
         if (tensor->shape[i] == 0 || elements > UINT64_MAX / tensor->shape[i]) return 0;
@@ -412,6 +407,11 @@ int bolt_safetensors_read_f32(const bolt_safetensors *file,
         (tensor->dtype != BOLT_SAFE_DTYPE_F16 &&
          tensor->dtype != BOLT_SAFE_DTYPE_BF16 &&
          tensor->dtype != BOLT_SAFE_DTYPE_F32)) return 0;
+    int owned = 0;
+    for (size_t i = 0; i < impl->tensor_count; ++i) {
+        if (&impl->tensors[i] == tensor) { owned = 1; break; }
+    }
+    if (!owned) return 0;
     uint64_t elements = 1;
     for (size_t i = 0; i < tensor->rank; ++i) {
         if (tensor->shape[i] == 0 || elements > UINT64_MAX / tensor->shape[i]) return 0;
