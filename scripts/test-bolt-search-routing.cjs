@@ -24,7 +24,14 @@ test('address-bar text queries route into the first-party Bolt Search page', () 
   assert.doesNotMatch(resolver[0], /google\.com\/search\?q=|duckduckgo\.com\/\?q=|bing\.com\/search\?q=/);
 });
 
-test('Chrome internal extensions and new-tab aliases stay inside Bolt', () => {\n  const resolver = browserUi.match(/function resolveInput\\(value\\)\\{[^\\n]+/);\n  assert.ok(resolver, 'address bar resolver exists');\n  assert.match(resolver[0], /chromeInternal.*extensions.*bolt:\\/\\/extensions/);\n  assert.match(resolver[0], /chromeInternal.*newtab.*bolt:\\/\\/newtab/);\n});\n\ntest('new-tab search submits to Bolt Search and promotes it in quick access', () => {
+test('Chrome internal extensions and new-tab aliases stay inside Bolt', () => {
+  const resolver = browserUi.match(/function resolveInput\(value\)\{[^\n]+/);
+  assert.ok(resolver, 'address bar resolver exists');
+  assert.match(resolver[0], /chromeInternal.*extensions.*bolt:\/\/extensions/);
+  assert.match(resolver[0], /chromeInternal.*newtab.*bolt:\/\/newtab/);
+});
+
+test('new-tab search submits to Bolt Search and promotes it in quick access', () => {
   assert.match(newTab, /location\.href=isUrl\?[\s\S]*?'bolt:\/\/search\?q='/);
   assert.match(newTab, /href="bolt:\/\/search"[^>]*>[\s\S]*?Bolt Search/);
   assert.doesNotMatch(newTab, /google\.com\/search\?q=/);
