@@ -52,6 +52,39 @@ static void test_cache_and_multihead_attention(void) {
            cache.capacity == 0 && cache.length == 0);
 }
 
+static void test_grouped_query_attention(void) {
+    bolt_kv_cache cache = {0};
+    assert(bolt_kv_cache_init(&cache, 2, 2, 2));
+
+    /* Both KV heads have zero keys, so each attends equally to both tokens. */
+    const float keys_a[] = {0, 0, 0, 0};
+    const float values_a[] = {1, 2, 10, 20};
+    const float keys_b[] = {0, 0, 0, 0};
+    const float values_b[] = {3, 4, 30, 40};
+    assert(bolt_kv_cache_append(&cache, keys_a, values_a));
+    assert(bolt_kv_cache_append(&cache, keys_b, values_b));
+
+    const float query[] = {
+        1, 0,  1, 0,  1, 0,  1, 0
+    };
+    float output[8] = {0};
+    float scores[8] = {0};
+
+    assert(!bolt_grouped_query_attention_f32(query, &cache, 3,
+                                              output, scores, 8));
+    assert(!bolt_grouped_query_attention_f32(query, &cache, 4,
+                                              output, scores, 7));
+    assert(bolt_grouped_query_attention_f32(query, &cache, 4,
+                                             output, scores, 8));
+
+    /* Four query heads map in pairs onto the two KV heads. */
+    const float expected[] = {2, 3, 2, 3, 20, 30, 20, 30};
+    for (size_t i = 0; i < 8; ++i)
+        assert(close_to(output[i], expected[i], 1e-6f));
+
+    bolt_kv_cache_free(&cache);
+}
+
 static void test_invalid_cache_arguments(void) {
     bolt_kv_cache cache = {0};
     assert(!bolt_kv_cache_init(&cache, 0, 1, 1));
@@ -64,6 +97,7 @@ static void test_invalid_cache_arguments(void) {
 
 int main(void) {
     test_cache_and_multihead_attention();
+    test_grouped_query_attention();
     test_invalid_cache_arguments();
     puts("BoltAI attention and KV cache tests passed.");
     return 0;
