@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
@@ -49,4 +50,10 @@ test('search page can configure and persist its Bolt Search server', () => {
   assert.match(main, /uiSettings\.searchServiceUrl = normalized/);
   assert.match(searchPage, /Connect to your Bolt Search server/);
   assert.match(searchPage, /window\.boltSearch\.configure\(input\.value\)/);
+});
+
+test('Bolt Search page script parses without syntax errors', () => {
+  const script = searchPage.match(/<script>([\\s\\S]*?)<\\/script>/);
+  assert.ok(script, 'search page script exists');
+  assert.doesNotThrow(() => new vm.Script(script[1]));
 });
