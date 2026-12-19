@@ -144,8 +144,7 @@ static int run_request(bolt_model *model, bolt_model_runtime *runtime,
     }
     free(prompt_tokens);
 
-    uint32_t *rng = NULL;
-    (void)rng;
+    if (!write_u32(stdout, 0) || fflush(stdout) != 0) return 0;
     for (uint32_t step = 0; step < max_new_tokens; ++step) {
         uint32_t next_token = 0;
         if (!bolt_sample_logits_f32(bolt_model_runtime_logits(runtime),
