@@ -7,12 +7,17 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
+const browserUi = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const newTab = fs.readFileSync(path.join(root, 'newtab.html'), 'utf8');
 const searchPage = fs.readFileSync(path.join(root, 'search.html'), 'utf8');
 
 test('address-bar text queries route into the first-party Bolt Search page', () => {
   assert.match(main, /return 'bolt:\/\/search\?q=' \+ encodeURIComponent\(value\)/);
   assert.doesNotMatch(main, /google\.com\/search\?q=/);
+  const resolver = browserUi.match(/function resolveInput\(value\)\{[^\n]+/);
+  assert.ok(resolver, 'address bar resolver exists');
+  assert.match(resolver[0], /return 'bolt:\/\/search\?q='/);
+  assert.doesNotMatch(resolver[0], /google\.com\/search\?q=|duckduckgo\.com\/\?q=|bing\.com\/search\?q=/);
 });
 
 test('new-tab search submits to Bolt Search and promotes it in quick access', () => {
