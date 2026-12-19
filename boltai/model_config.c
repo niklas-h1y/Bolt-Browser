@@ -8,20 +8,53 @@
 #include <string.h>
 
 static const char *find_key(const char *json, const char *key) {
-    char needle[64];
-    const size_t n = strlen(key);
-    if (n + 3 > sizeof(needle)) return NULL;
-    needle[0] = '"';
-    memcpy(needle + 1, key, n);
-    needle[n + 1] = '"';
-    needle[n + 2] = '\0';
-    const char *p = strstr(json, needle);
-    if (!p) return NULL;
-    p += n + 2;
-    while (isspace((unsigned char)*p)) ++p;
-    if (*p++ != ':') return NULL;
-    while (isspace((unsigned char)*p)) ++p;
-    return p;
+    if (!json || !key) return NULL;
+    const size_t key_length = strlen(key);
+    const char *p = json;
+    size_t depth = 0;
+    while (*p) {
+        if (*p == '{' || *p == '[') {
+            ++depth;
+            ++p;
+            continue;
+        }
+        if (*p == '}' || *p == ']') {
+            if (depth == 0) return NULL;
+            --depth;
+            ++p;
+            continue;
+        }
+        if (*p != '"') {
+            ++p;
+            continue;
+        }
+        const char *begin = ++p;
+        while (*p) {
+            if (*p == '\\') {
+                if (!p[1]) return NULL;
+                p += 2;
+            } else if (*p == '"') {
+                break;
+            } else {
+                ++p;
+            }
+        }
+        if (*p != '"') return NULL;
+        const char *end = p++;
+        const char *after = p;
+        while (*after == ' ' || *after == '\t' || *after == '\r' || *after == '\n')
+            ++after;
+        if (depth == 1 && *after == ':' &&
+            (size_t)(end - begin) == key_length &&
+            memcmp(begin, key, key_length) == 0) {
+            ++after;
+            while (*after == ' ' || *after == '\t' || *after == '\r' || *after == '\n')
+                ++after;
+            return after;
+        }
+        p = after;
+    }
+    return NULL;
 }
 
 static int read_size(const char *json, const char *key, size_t *out) {
