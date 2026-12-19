@@ -32,7 +32,7 @@ test('Qwen3 template renders system, user, and generation prompt', () => {
 });
 
 
-test('Qwen3 chat template normalizes text to NFC', () => {
+test('Qwen3 chat template preserves message text without extra normalization', () => {
   const decomposed = 'e\u0301';
   const prompt = applyQwen3ChatTemplate([{ role: 'user', content: decomposed }]);
   assert.match(prompt, /é/);

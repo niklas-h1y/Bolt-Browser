@@ -76,7 +76,7 @@ function applyQwen3ChatTemplate(messages, options = {}) {
     }
   }
   if (addGenerationPrompt) prompt += TOKENS.imStart + 'assistant\n';
-  return prompt.normalize('NFC');
+  return prompt;
 }
 
 function parseQwen3ToolCalls(text) {
