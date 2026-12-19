@@ -1,61 +1,49 @@
 'use strict';
 
-function decodeCodePoint(value) {
-  if (!Number.isInteger(value) || value < 0 || value > 0x10ffff ||
-      (value >= 0xd800 && value <= 0xdfff)) return '\uFFFD';
-  return String.fromCodePoint(value);
+function safeResult(item) {
+  if (!item || typeof item !== 'object') return null;
+  const title = String(item.title || '').trim().slice(0, 1000);
+  const snippet = String(item.snippet || '').trim().slice(0, 2000);
+  let url;
+  try { url = new URL(String(item.url || '')); } catch (_) { return null; }
+  if (!title || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null;
+  return { title, url: url.href, snippet };
 }
 
-function decodeHtml(value) {
-  return String(value || '')
-    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => decodeCodePoint(parseInt(hex, 16)))
-    .replace(/&#([0-9]+);/g, (_, dec) => decodeCodePoint(parseInt(dec, 10)))
-    .replace(/&amp;/gi, '&')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&nbsp;/gi, ' ');
+function resolveEndpoint(endpoint) {
+  const value = String(endpoint || process.env.BOLT_SEARCH_API_URL || '').trim();
+  if (!value) throw new Error('Bolt Search is not connected to a Bolt Search server yet.');
+  let url;
+  try { url = new URL(value); } catch (_) { throw new Error('BOLT_SEARCH_API_URL must be a valid HTTP or HTTPS URL.'); }
+  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password ||
+      url.search || url.hash) {
+    throw new Error('BOLT_SEARCH_API_URL must be a clean HTTP or HTTPS base URL.');
+  }
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    throw new Error('Bolt Search requires HTTPS except for a local development server.');
+  }
+  return new URL('/search', url).href;
 }
 
-function stripMarkup(value) {
-  return decodeHtml(String(value || '').replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ').trim());
-}
-
-/* DuckDuckGo supplies live web results; Bolt owns the search page, navigation,
- * presentation, and integration. The provider can be swapped independently. */
-async function searchWeb(query, fetchImpl) {
+async function searchBolt(query, fetchImpl, endpoint) {
   const q = String(query || '').trim().slice(0, 400);
   if (!q) return [];
   if (typeof fetchImpl !== 'function') throw new Error('Bolt Search is unavailable.');
-  const response = await fetchImpl('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q), {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; BoltBrowser/1.0; +https://github.com/niklas-h1y/Bolt-Browser)', 'Accept': 'text/html' }
+  const url = resolveEndpoint(endpoint);
+  const response = await fetchImpl(url + '?q=' + encodeURIComponent(q), {
+    headers: { Accept: 'application/json' },
+    signal: AbortSignal.timeout(12000)
   });
-  if (!response || !response.ok) throw new Error('The search provider returned HTTP ' + (response?.status || 'unknown') + '.');
-  const html = await response.text();
-  const results = [];
-  const seen = new Set();
-  const expression = /<a\b[^>]*class=["'][^"']*\bresult__a\b[^"']*["'][^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>[\s\S]*?(?:<a\b[^>]*class=["'][^"']*\bresult__snippet\b[^"']*["'][^>]*>([\s\S]*?)<\/a>)?/gi;
-  let match;
-  while ((match = expression.exec(html)) && results.length < 10) {
-    let href = decodeHtml(match[1]);
-    let url;
-    try {
-      const parsed = new URL(href, 'https://duckduckgo.com');
-      url = parsed.searchParams.get('uddg') || parsed.href;
-      const safe = new URL(url);
-      if (!['http:', 'https:'].includes(safe.protocol) || safe.username || safe.password) continue;
-      url = safe.href;
-    } catch (_) { continue; }
-    if (seen.has(url)) continue;
-    const title = stripMarkup(match[2]);
-    const snippet = stripMarkup(match[3] || '');
-    if (!title) continue;
-    seen.add(url);
-    results.push({ title, url, snippet });
+  if (!response || !response.ok) {
+    throw new Error('Bolt Search server returned HTTP ' + (response?.status || 'unknown') + '.');
   }
-  return results;
+  let payload;
+  try { payload = await response.json(); }
+  catch (_) { throw new Error('Bolt Search server returned invalid JSON.'); }
+  if (!payload || payload.engine !== 'Bolt' || !Array.isArray(payload.results)) {
+    throw new Error('The configured endpoint is not a Bolt Search server.');
+  }
+  return payload.results.slice(0, 10).map(safeResult).filter(Boolean);
 }
 
-module.exports = { searchWeb };
+module.exports = { searchBolt, resolveEndpoint, safeResult };
