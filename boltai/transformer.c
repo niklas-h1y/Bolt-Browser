@@ -49,7 +49,6 @@ static int weight_rmsnorm(float *out, const float *input, const void *weight,
         return bolt_rmsnorm_bf16_f32(out, input, (const uint16_t *)weight,
                                      size, epsilon);
     if (type != BOLT_TRANSFORMER_WEIGHT_F32 ||
-        !finite_array((const float *)weight, size) ||
         !finite_array(input, size)) return 0;
     bolt_rmsnorm_f32(out, input, (const float *)weight, size, epsilon);
     return finite_array(out, size);
@@ -66,8 +65,7 @@ static int weight_matmul(const float *input, const void *weight, float *output,
     if (type == BOLT_TRANSFORMER_WEIGHT_BF16)
         return bolt_matmul_f32_bf16_transposed(input, (const uint16_t *)weight,
                                                output, rows, columns, inner);
-    if (type != BOLT_TRANSFORMER_WEIGHT_F32 ||
-        !finite_array((const float *)weight, weight_count)) return 0;
+    if (type != BOLT_TRANSFORMER_WEIGHT_F32) return 0;
     bolt_matmul_f32(input, (const float *)weight, output, rows, columns, inner);
     return finite_array(output, output_count);
 }

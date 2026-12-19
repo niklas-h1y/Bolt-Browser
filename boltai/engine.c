@@ -148,17 +148,12 @@ int bolt_matmul_f32_bf16_transposed(const float *a, const uint16_t *b,
     if (!a || !b || !out || m == 0 || n == 0 || k == 0 ||
         m > SIZE_MAX / k || n > SIZE_MAX / k || m > SIZE_MAX / n) return 0;
     for (size_t i = 0; i < m * k; ++i) if (!isfinite(a[i])) return 0;
-    for (size_t i = 0; i < n * k; ++i) {
-        float value;
-        if (!bolt_bf16_to_f32(b[i], &value)) return 0;
-        (void)value;
-    }
     for (size_t row = 0; row < m; ++row) {
         for (size_t column = 0; column < n; ++column) {
             double sum = 0.0;
             for (size_t inner = 0; inner < k; ++inner) {
                 float weight;
-                (void)bolt_bf16_to_f32(b[column * k + inner], &weight);
+                if (!bolt_bf16_to_f32(b[column * k + inner], &weight)) return 0;
                 sum += (double)a[row * k + inner] * (double)weight;
             }
             out[row * n + column] = (float)sum;
