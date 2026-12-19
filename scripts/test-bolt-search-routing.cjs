@@ -71,3 +71,14 @@ test('Bolt internal search page is served as an HTML response, not fetched as a 
   assert.match(handler, /Content-Type': 'text\/html; charset=utf-8/);
   assert.doesNotMatch(handler, /net\.fetch\(target\)/);
 });
+
+test('unknown Bolt internal URLs show the Bolt not-found page with the requested address', () => {
+  const notFound = fs.readFileSync(path.join(root, 'bolt-error.html'), 'utf8');
+  assert.match(main, /bolt-error\.html/);
+  assert.match(main, /loadInternalPage\(wc, 'unsupported', url\)/);
+  assert.match(main, /loadInternalPage\(item\.view\.webContents, 'unsupported', input\)/);
+  assert.match(main, /webContents\.loadFile\(path\.join\(__dirname, 'bolt-error\.html'\), \{ query: \{ address:/);
+  assert.match(notFound, /That Bolt page doesn’t exist/);
+  assert.match(notFound, /new URLSearchParams\(location\.search\)\.get\('address'\)/);
+  assert.doesNotMatch(main, /This Chrome internal page is not implemented in Bolt Browser/);
+});
