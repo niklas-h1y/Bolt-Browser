@@ -323,11 +323,14 @@ int bolt_safetensors_open(bolt_safetensors *file, const char *path) {
     if (!parsed || impl->tensor_count == 0) { destroy_impl(impl); return 0; }
 
     qsort(impl->tensors, impl->tensor_count, sizeof(*impl->tensors), compare_offset);
-    for (size_t i = 1; i < impl->tensor_count; ++i) {
-        uint64_t previous_end = impl->tensors[i - 1].data_offset + impl->tensors[i - 1].byte_length;
+    for (size_t i = 0; i < impl->tensor_count; ++i) {
+        uint64_t previous_end = i == 0 ? 0 :
+            impl->tensors[i - 1].data_offset + impl->tensors[i - 1].byte_length;
         if (impl->tensors[i].data_offset < previous_end) { destroy_impl(impl); return 0; }
-        if (strcmp(impl->tensors[i - 1].name, impl->tensors[i].name) == 0) {
-            destroy_impl(impl); return 0;
+        for (size_t j = 0; j < i; ++j) {
+            if (strcmp(impl->tensors[i].name, impl->tensors[j].name) == 0) {
+                destroy_impl(impl); return 0;
+            }
         }
     }
     file->implementation = impl;
@@ -365,7 +368,7 @@ static float half_to_float(uint16_t half) {
             int shift = 0;
             while ((mantissa & 0x0400u) == 0) { mantissa <<= 1; ++shift; }
             mantissa &= 0x03ffu;
-            bits = sign | ((uint32_t)(127 - 15 - shift) << 23) | (mantissa << 13);
+            bits = sign | ((uint32_t)(127 - 14 - shift) << 23) | (mantissa << 13);
         }
     } else if (exponent == 31) {
         bits = sign | 0x7f800000u | (mantissa << 13);
