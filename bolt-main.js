@@ -70,7 +70,7 @@ async function pageText() {
   const view = activeView();
   if (!view) throw new Error('Open a website before asking about the active page.');
   const page = await view.webContents.executeJavaScript(
-    '({title:document.title,url:location.href,text:(document.body?.innerText||"").slice(0,7000)})',
+    '({title:document.title,url:location.href,text:(document.body?.innerText||"").slice(0,4000)})',
     true
   );
   if (!page.text.trim()) throw new Error('The active page has no readable text.');
@@ -267,6 +267,12 @@ async function runChat(prompt, page, event) {
       '\n\nUser request: ' + prompt
     : prompt;
   messages.push({ role: 'user', content: userContent });
+  const promptCharacters = messages.reduce((total, message) =>
+    total + (typeof message.content === 'string' ? message.content.length : 0) +
+      (Array.isArray(message.tool_calls) ? JSON.stringify(message.tool_calls).length : 0), 0);
+  if (promptCharacters > 6000 && messages.length > 2) {
+    messages.splice(1, messages.length - 2);
+  }
   const result = await agent.run({
     messages,
     context: { page },
