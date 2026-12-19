@@ -1,12 +1,14 @@
-# BoltAI byte-level BPE tokenizer core
+# BoltAI Qwen2/Qwen3 tokenizer core
 
-This module implements the byte-to-Unicode mapping used by GPT-2/Qwen-style
-byte-level BPE, ranked pair merging, vocabulary lookup, and byte decoding.
+The current native tokenizer implements the GPT-2 byte-to-Unicode mapping,
+ranked BPE merging, vocabulary lookup, byte decoding, and exact matching of
+the model's added-token literals. The Qwen3 chat-template adapter emits the
+model's ChatML/tool-call structure and normalizes rendered prompts to NFC.
 
 ## Export model tokenizer data
 
 Use the repository's Node.js exporter with the official Hugging Face
-`tokenizer.json`:
+tokenizer.json:
 
 ```sh
 node scripts/export-qwen-tokenizer.js /path/to/tokenizer.json boltai/tokenizer-data
@@ -14,29 +16,40 @@ node scripts/export-qwen-tokenizer.js /path/to/tokenizer.json boltai/tokenizer-d
 
 It writes:
 
-- `vocab.tsv`: one `decimal_id<TAB>token` entry per line.
-- `merges.tsv`: one `left_token<TAB>right_token` pair per line, in original
-  rank order.
-- `added_tokens.tsv`: added-token ID and exact literal content, consumed by the native special-token matcher.
-- `added_tokens.json`: original source added-token records, retained for metadata and future flag support.
+- vocab.tsv: decimal token ID and token text.
+- merges.tsv: left/right BPE symbols, in original merge-rank order.
+- added_tokens.tsv: added-token ID and exact literal content.
+- added_tokens.json: original added-token records and flags.
 
-The native loader consumes vocab.tsv and merges.tsv; the extended loader also consumes added_tokens.tsv. Merge order is preserved as rank, even though an internal sorted index is used for lookup. Added-token literals are recognized before ordinary BPE pieces.
+The extended C loader consumes all three TSV files. Added-token literals are
+recognized before ordinary BPE spans, including tokens whose metadata marks
+them non-special but which the tokenizer still treats as added tokens.
 
-## Current API boundary
+## Exact Qwen2Tokenizer behavior still required
 
-`bolt_tokenizer_encode_piece` accepts **one already-pretokenized UTF-8
-piece**. `bolt_tokenizer_encode_text` additionally recognizes exact added-token
-strings before applying BPE to ordinary spans. The model's exact Unicode
-pre-tokenizer is still required for arbitrary text. The model's exact pre-tokenizer (including Unicode
-regular-expression splitting rules), added/special-token recognition, and
-chat-template handling must run above this primitive.
+The selected Qwen3 model declares tokenizer_class Qwen2Tokenizer. Its
+reference implementation applies NFC normalization and this Unicode
+pre-tokenization expression before byte-level BPE:
 
-The export script converts model assets; it does not prove that the current
-C tokenizer is fully Qwen3-compatible. Exact compatibility requires
-token-for-token comparison against the official tokenizer across ordinary
-text, whitespace, multilingual text, special tokens, and chat templates.
+```text
+(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\r\n\p{L}\p{N}]?\p{L}+|\p{N}| ?[^\s\p{L}\p{N}]+[\r\n]*|\s*[\r\n]+|\s+(?!\S)|\s+
+```
 
-The tiny `testdata` files are synthetic fixtures only. They are not Qwen3
-model assets. Added-token matching does not yet implement all Hugging Face
-AddedToken flags such as `lstrip`, `rstrip`, `single_word`, and normalization. No model weights or tokenizer assets are bundled in this source
-tree.
+It uses add_prefix_space=false and ByteLevel use_regex=false after the
+Unicode split. The current C encode_text API recognizes added-token literals
+but still sends each ordinary span as one BPE piece; it does not yet execute
+the Unicode pre-tokenizer. It is therefore a tokenizer foundation, not yet
+full Qwen3 compatibility.
+
+The added-token matcher currently uses exact literal matching. The official
+Qwen3 added-token records use false for lstrip, rstrip, and single_word; their
+normalization flag is false. Those flags still need to be parsed and checked
+against the downloaded tokenizer assets.
+
+## Validation boundary
+
+The tiny testdata files are synthetic fixtures only. They are not official
+Qwen3 model assets. Full compatibility requires token-for-token comparison
+against the official tokenizer for contractions, punctuation, whitespace,
+trailing spaces, Unicode letters and numbers, combining characters, emoji,
+multilingual text, added tokens, and complete chat-template prompts.

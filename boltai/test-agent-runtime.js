@@ -31,6 +31,14 @@ test('Qwen3 template renders system, user, and generation prompt', () => {
     '<|im_start|>assistant\n');
 });
 
+
+test('Qwen3 chat template normalizes text to NFC', () => {
+  const decomposed = 'e\u0301';
+  const prompt = applyQwen3ChatTemplate([{ role: 'user', content: decomposed }]);
+  assert.match(prompt, /é/);
+  assert.equal(prompt.includes(decomposed), false);
+});
+
 test('Qwen3 template renders tool schemas and tool responses', () => {
   const prompt = applyQwen3ChatTemplate([
     { role: 'system', content: 'Use tools.' },
