@@ -194,11 +194,21 @@ static int parse_tensor(json_parser *p, bolt_safetensors_tensor *tensor) {
         free(key);
         if (!ok) return 0;
         skip_ws(p);
-        if (p->cursor < p->end && *p->cursor == ',') { ++p->cursor; skip_ws(p); continue; }
+        if (p->cursor < p->end && *p->cursor == ',') {
+            ++p->cursor;
+            skip_ws(p);
+            if (p->cursor >= p->end || *p->cursor == '}') return 0;
+            continue;
+        }
         break;
     }
     if (p->cursor >= p->end || *p->cursor++ != '}' ||
         !have_dtype || !have_shape || !have_offsets) return 0;
+    int owned = 0;
+    for (size_t i = 0; i < impl->tensor_count; ++i) {
+        if (&impl->tensors[i] == tensor) { owned = 1; break; }
+    }
+    if (!owned) return 0;
     uint64_t elements = 1;
     for (size_t i = 0; i < tensor->rank; ++i) {
         if (tensor->shape[i] == 0 || elements > UINT64_MAX / tensor->shape[i]) return 0;
@@ -311,7 +321,12 @@ int bolt_safetensors_open(bolt_safetensors *file, const char *path) {
             if (!parsed) free(tensor->name);
         }
         skip_ws(&p);
-        if (p.cursor < p.end && *p.cursor == ',') { ++p.cursor; skip_ws(&p); continue; }
+        if (p.cursor < p.end && *p.cursor == ',') {
+            ++p.cursor;
+            skip_ws(&p);
+            if (p.cursor >= p.end || *p.cursor == '}') parsed = 0;
+            continue;
+        }
         break;
     }
     if (parsed) {
