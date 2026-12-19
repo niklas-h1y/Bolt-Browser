@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdint.h>
 
 static int close_to(float actual, float expected, float tolerance) {
     return fabsf(actual - expected) <= tolerance;
@@ -50,6 +51,7 @@ static void test_invalid_cache_arguments(void) {
     assert(!bolt_kv_cache_init(&cache, 0, 1, 1));
     assert(!bolt_kv_cache_init(&cache, 1, 0, 1));
     assert(!bolt_kv_cache_init(&cache, 1, 1, 0));
+    assert(!bolt_kv_cache_init(&cache, SIZE_MAX, 2, 2));
     assert(!bolt_kv_cache_append(&cache, NULL, NULL));
     bolt_kv_cache_free(&cache);
 }
