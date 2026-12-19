@@ -22,6 +22,7 @@ on:
       - "bolt-web-crawler.js"
       - "bolt-search-server.js"
       - "scripts/bolt-search.test.cjs"
+      - "scripts/bolt-search-index.test.cjs"
       - "scripts/bolt-search-crawler.test.cjs"
       - "scripts/bolt-web-crawler.test.cjs"
       - "scripts/bolt-search-server.test.cjs"
