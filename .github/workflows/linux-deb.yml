@@ -6,6 +6,8 @@ on:
     paths:
       - "main.js"
       - "bolt-main.js"
+      - "bolt-search.js"
+      - "search.html"
       - "boltai-preload.js"
       - "preload.js"
       - "split-divider-preload.js"
