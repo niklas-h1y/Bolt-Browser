@@ -623,7 +623,7 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.bundle.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
   splitDividerView = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'split-divider-preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
-  win.contentView.addChildView(splitDividerView); splitDividerView.setVisible(false); splitDividerView.webContents.setBackgroundColor('#00000000');
+  win.contentView.addChildView(splitDividerView); splitDividerView.setVisible(false);
   splitDividerView.webContents.loadFile(path.join(__dirname, 'split-divider.html')).catch(error => console.error('Could not load split divider:', error));
   win.loadFile(path.join(__dirname, 'index.html')).catch(error => console.error('Could not load browser UI:', error));
   attachDevToolsShortcut(win.webContents);
