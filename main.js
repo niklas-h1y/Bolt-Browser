@@ -48,14 +48,20 @@ function loadSettings() { try { const saved = JSON.parse(fs.readFileSync(setting
 function saveSettings() { fs.mkdirSync(path.dirname(settingsPath()), { recursive: true }); fs.writeFileSync(settingsPath(), JSON.stringify({ permissions: permissionSettings, siteOverrides, shieldEnabled, uiSettings, workspaces, activeWorkspace, history: historyEntries }, null, 2), 'utf8'); }
 
 const boltProtocolSessions = new WeakSet();
-function handleBoltProtocol(request) {
-  const host = new URL(request.url).hostname;
+async function handleBoltProtocol(request) {
+  let host;
+  try { host = new URL(request.url).hostname.toLowerCase(); }
+  catch (_) { return new Response('Invalid Bolt URL', { status: 400 }); }
   if (host === 'quit') { app.quit(); return new Response('Bolt Browser is closing.', { status: 200 }); }
   const file = host === 'newtab' ? 'newtab.html' : host === 'search' ? 'search.html' : host === 'extensions' ? 'extensions.html' : ['history', 'privacy', 'help'].includes(host) ? 'internal.html' : null;
   if (!file) return new Response('Unknown Bolt internal page', { status: 404 });
-  const target = pathToFileURL(path.join(__dirname, file)).toString() +
-    (host === 'search' ? new URL(request.url).search : file === 'internal.html' ? '?page=' + encodeURIComponent(host) : '');
-  return net.fetch(target);
+  try {
+    const html = await fs.promises.readFile(path.join(__dirname, file), 'utf8');
+    return new Response(html, { status: 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error('Could not load Bolt internal page:', file, error);
+    return new Response('Bolt internal page could not be loaded.', { status: 500 });
+  }
 }
 function registerBoltProtocol(ses) {
   if (!ses || boltProtocolSessions.has(ses)) return;
