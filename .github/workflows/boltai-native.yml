@@ -9,6 +9,8 @@ on:
       - "scripts/test-export-qwen-tokenizer.js"
       - "boltai-tokenizer.js"
       - "scripts/test-qwen3-tokenizer.js"
+      - "scripts/test-native-model-provider.js"
+      - "scripts/fake-native-runner.cjs"
       - ".github/workflows/boltai-native.yml"
   pull_request:
     paths:
@@ -77,4 +79,4 @@ jobs:
           node-version: 22
 
       - name: Run agent runtime tests
-        run: node --test boltai/test-agent-runtime.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js
+        run: node --test boltai/test-agent-runtime.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js scripts/test-native-model-provider.js
