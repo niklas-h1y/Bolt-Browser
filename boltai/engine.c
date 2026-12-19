@@ -151,6 +151,7 @@ int bolt_matmul_f32_bf16_transposed(const float *a, const uint16_t *b,
     for (size_t i = 0; i < n * k; ++i) {
         float value;
         if (!bolt_bf16_to_f32(b[i], &value)) return 0;
+        (void)value;
     }
     for (size_t row = 0; row < m; ++row) {
         for (size_t column = 0; column < n; ++column) {
@@ -174,7 +175,7 @@ int bolt_rmsnorm_bf16_f32(float *out, const float *x,
     double sum_sq = 0.0;
     for (size_t i = 0; i < n; ++i) {
         float scale;
-        if (!isfinite(x[i]) || !bolt_bf16_to_f32(weight[i], &scale)) return 0;
+        if (!isfinite(x[i]) || !bolt_bf16_to_f32(weight[i], &scale) || !isfinite(scale)) return 0;
         sum_sq += (double)x[i] * (double)x[i];
     }
     const float inv_rms = (float)(1.0 / sqrt(sum_sq / (double)n + (double)eps));

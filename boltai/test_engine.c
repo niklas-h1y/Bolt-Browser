@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static int close_to(float actual, float expected, float tolerance) {
     return fabsf(actual - expected) <= tolerance;
