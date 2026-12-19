@@ -12,6 +12,7 @@ const newTab = fs.readFileSync(path.join(root, 'newtab.html'), 'utf8');
 const searchPage = fs.readFileSync(path.join(root, 'search.html'), 'utf8');
 const searchProvider = fs.readFileSync(path.join(root, 'bolt-search.js'), 'utf8');
 const boltMain = fs.readFileSync(path.join(root, 'bolt-main.js'), 'utf8');
+const preload = fs.readFileSync(path.join(root, 'preload.js'), 'utf8');
 
 test('address-bar text queries route into the first-party Bolt Search page', () => {
   assert.match(main, /return 'bolt:\/\/search\?q=' \+ encodeURIComponent\(value\)/);
