@@ -10,6 +10,8 @@ on:
       - "boltai-preload.js"
       - "bolt-main.js"
       - "main.js"
+      - "preload.js"
+      - "search.html"
       - "newtab.html"
       - "scripts/export-qwen-tokenizer.js"
       - "scripts/test-export-qwen-tokenizer.js"
