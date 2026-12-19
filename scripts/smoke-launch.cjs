@@ -81,7 +81,9 @@ async function main() {
       new Promise(resolve => child.once('exit', resolve)),
       sleep(5000)
     ]);
-    fs.rmSync(profile, { recursive: true, force: true });
+    // Chromium may briefly retain Windows profile handles after its process exits.
+    // Node's retry options make this cleanup robust without masking launch failures.
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 12, retryDelay: 250 });
   }
 }
 
