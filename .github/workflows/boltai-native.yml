@@ -1,0 +1,57 @@
+name: BoltAI native engine
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "boltai/**"
+      - ".github/workflows/boltai-native.yml"
+  pull_request:
+    paths:
+      - "boltai/**"
+      - ".github/workflows/boltai-native.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-tests:
+    name: Native tests (${{ matrix.compiler }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [gcc, clang]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install compiler
+        if: matrix.compiler == 'clang'
+        run: sudo apt-get update && sudo apt-get install -y clang
+
+      - name: Build library and run tests
+        working-directory: boltai
+        env:
+          CC: ${{ matrix.compiler }}
+          CFLAGS: -O2 -std=c11 -Wall -Wextra -Wpedantic -Werror
+        run: |
+          make clean
+          make all test
+
+  sanitizers:
+    name: Address and undefined-behavior sanitizers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build and run tests with sanitizers
+        working-directory: boltai
+        env:
+          CC: gcc
+          CFLAGS: -O1 -g -std=c11 -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer
+        run: |
+          make clean
+          make test
