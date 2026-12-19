@@ -17,7 +17,7 @@ $(PREFIX)/model_config.o: model_config.c model_config.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_config.c -o $@
 $(PREFIX)/tokenizer.o: tokenizer.c tokenizer.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c tokenizer.c -o $@
-$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o $(PREFIX)/generation_config.o $(PREFIX)/sampling.o $(PREFIX)/model_index.o $(PREFIX)/model_loader.o
+$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o $(PREFIX)/generation_config.o $(PREFIX)/sampling.o $(PREFIX)/model_index.o $(PREFIX)/model_loader.o $(PREFIX)/model_runtime.o
 	ar rcs $@ $^
 $(PREFIX)/test_engine: test_engine.c engine.c engine.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_engine.c engine.c -lm -o $@
@@ -45,8 +45,12 @@ $(PREFIX)/test_model_index: test_model_index.c model_index.c model_index.h | $(P
 	$(CC) $(CFLAGS) test_model_index.c model_index.c -o $@
 $(PREFIX)/model_loader.o: model_loader.c model_loader.h model_config.h generation_config.h model_index.h safetensors.h tokenizer.h transformer.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_loader.c -o $@
-$(PREFIX)/test_model_loader: test_model_loader.c model_loader.c model_config.c generation_config.c model_index.c safetensors.c tokenizer.c transformer.c attention.c engine.c memory.c | $(PREFIX)
-	$(CC) $(CFLAGS) test_model_loader.c model_loader.c model_config.c generation_config.c model_index.c safetensors.c tokenizer.c transformer.c attention.c engine.c memory.c -lm -o $@
+$(PREFIX)/model_loader.o: model_loader.c model_loader.h model_config.h generation_config.h model_index.h safetensors.h tokenizer.h transformer.h | $(PREFIX)
+	$(CC) $(CFLAGS) -c model_loader.c -o $@
+$(PREFIX)/model_runtime.o: model_runtime.c model_runtime.h model_loader.h sampling.h | $(PREFIX)
+	$(CC) $(CFLAGS) -c model_runtime.c -o $@
+$(PREFIX)/test_model_loader: test_model_loader.c model_loader.c model_runtime.c model_config.c generation_config.c model_index.c safetensors.c tokenizer.c transformer.c attention.c engine.c memory.c sampling.c | $(PREFIX)
+	$(CC) $(CFLAGS) test_model_loader.c model_loader.c model_runtime.c model_config.c generation_config.c model_index.c safetensors.c tokenizer.c transformer.c attention.c engine.c memory.c sampling.c -lm -o $@
 test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer $(PREFIX)/test_model_config $(PREFIX)/test_tokenizer $(PREFIX)/test_safetensors $(PREFIX)/test_sampling $(PREFIX)/test_model_index $(PREFIX)/test_model_loader
 	./$(PREFIX)/test_engine
 	./$(PREFIX)/test_attention
