@@ -40,7 +40,7 @@ async function readJson(request) {
 }
 
 function createBoltSearchServer(options = {}) {
-  const dataPath = options.dataPath || path.join(process.cwd(), 'data', 'bolt-search-index.json');
+  const dataPath = options.dataPath || process.env.BOLT_SEARCH_DATA || path.join(process.cwd(), 'data', 'bolt-search-index.json');
   const adminToken = options.adminToken || process.env.BOLT_SEARCH_ADMIN_TOKEN || '';
   const index = options.index || new BoltSearchIndex({ filePath: dataPath });
   const crawler = options.crawler || new BoltWebCrawler({
