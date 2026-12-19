@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const crypto = require('node:crypto');
 const os = require('node:os');
-const { searchWeb } = require('./bolt-search');
+const { searchBolt } = require('./bolt-search');
 const extractZip = require('extract-zip');
 const { configurePermissions, DEFAULTS: DEFAULT_PERMISSION_SETTINGS } = require('./permissions');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
@@ -831,7 +831,7 @@ ipcMain.handle('search:query', async (event, query) => {
   if (!isAppUiSender(event)) throw new Error('Bolt Search access denied.');
   if (typeof query !== 'string' || !query.trim() || query.length > 400)
     throw new Error('Enter a search query of up to 400 characters.');
-  return searchWeb(query, (url, options) => net.fetch(url, options));
+  return searchBolt(query, (url, options) => net.fetch(url, options), process.env.BOLT_SEARCH_API_URL);
 });
 
 ipcMain.handle('history:list', event => {
