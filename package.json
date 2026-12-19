@@ -1,7 +1,7 @@
 {
   "name":"bolt-browser",
   "version":"1.0.1",
-  "description":"Bolt Browser — Chromium desktop browser and mobile companion",
+  "description":"Bolt Browser — Chromium desktop browser with integrated native BoltAI and Bolt Search",
   "main":"bolt-main.js",
   "private":true,
   "scripts":{
