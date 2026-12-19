@@ -49,6 +49,7 @@ function isPublicAddress(address) {
 
 function parseRobots(text, agent = 'BoltBot') {
   const groups = [];
+  const sitemaps = [];
   let group = null;
   for (const raw of String(text || '').split(/\r?\n/)) {
     const line = raw.replace(/#.*/, '').trim();
@@ -57,6 +58,7 @@ function parseRobots(text, agent = 'BoltBot') {
     if (separator < 0) continue;
     const key = line.slice(0, separator).trim().toLowerCase();
     const value = line.slice(separator + 1).trim();
+    if (key === 'sitemap') { if (value) sitemaps.push(value); continue; }
     if (key === 'user-agent') {
       if (!group || group.hasRules) {
         group = { agents: [], rules: [], hasRules: false };
@@ -73,6 +75,7 @@ function parseRobots(text, agent = 'BoltBot') {
   const rules = selected.flatMap(item => item.rules);
   return {
     rules,
+    sitemaps,
     allowed(pathname) {
       let winner = null;
       for (const rule of rules) {
@@ -83,6 +86,26 @@ function parseRobots(text, agent = 'BoltBot') {
       return !winner || winner.allow;
     }
   };
+}
+
+function parseSitemap(xml, baseUrl) {
+  const base = new URL(baseUrl);
+  const locations = [];
+  const seen = new Set();
+  const expression = /<loc\\b[^>]*>([\\s\\S]*?)<\\/loc\\s*>/gi;
+  let match;
+  while ((match = expression.exec(String(xml || ''))) && locations.length < 1000) {
+    const value = match[1].replace(/&amp;/gi, '&').replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>').trim();
+    try {
+      const target = new URL(value, base);
+      target.hash = '';
+      if (target.origin !== base.origin || !isAllowedUrl(target.href) || seen.has(target.href)) continue;
+      seen.add(target.href);
+      locations.push(target.href);
+    } catch (_) {}
+  }
+  return locations;
 }
 
 class BoltWebCrawler {
@@ -164,11 +187,24 @@ class BoltWebCrawler {
       }
     }
     const result = { visited: 0, indexed: 0, skipped: 0, errors: [] };
+    const sitemapOrigins = new Set();
     while (queue.length && result.visited < this.maxPages) {
       const item = queue.shift();
       result.visited++;
       try {
         const policy = await this._robots(item.origin);
+        if (!sitemapOrigins.has(item.origin)) {
+          sitemapOrigins.add(item.origin);
+          for (const sitemapUrl of policy.sitemaps) {
+            try {
+              const sitemap = new URL(sitemapUrl, item.origin);
+              if (sitemap.origin === item.origin && isAllowedUrl(sitemap.href) && !seen.has(sitemap.href)) {
+                seen.add(sitemap.href);
+                queue.push({ url: sitemap.href, depth: 0, origin: item.origin, sitemap: true });
+              }
+            } catch (_) {}
+          }
+        }
         const pathname = new URL(item.url).pathname;
         if (!policy.allowed(pathname)) {
           result.skipped++;
@@ -219,4 +255,4 @@ class BoltWebCrawler {
   }
 }
 
-module.exports = { BoltWebCrawler, isAllowedUrl, isPublicAddress, parseRobots };
+module.exports = { BoltWebCrawler, isAllowedUrl, isPublicAddress, parseRobots, parseSitemap };
