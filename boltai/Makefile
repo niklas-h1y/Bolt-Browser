@@ -2,7 +2,7 @@ CC ?= cc
 CFLAGS ?= -O3 -std=c11 -Wall -Wextra -Wpedantic
 PREFIX ?= build
 .PHONY: all test clean
-all: $(PREFIX)/libboltai.a
+all: $(PREFIX)/libboltai.a $(PREFIX)/boltai-runner
 $(PREFIX):
 	mkdir -p $(PREFIX)
 $(PREFIX)/engine.o: engine.c engine.h | $(PREFIX)
@@ -17,6 +17,8 @@ $(PREFIX)/model_config.o: model_config.c model_config.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_config.c -o $@
 $(PREFIX)/tokenizer.o: tokenizer.c tokenizer.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c tokenizer.c -o $@
+$(PREFIX)/boltai-runner: runner.c engine.c memory.c attention.c transformer.c model_config.c tokenizer.c safetensors.c generation_config.c sampling.c model_index.c model_loader.c model_runtime.c | $(PREFIX)
+	$(CC) $(CFLAGS) runner.c engine.c memory.c attention.c transformer.c model_config.c tokenizer.c safetensors.c generation_config.c sampling.c model_index.c model_loader.c model_runtime.c -lm -o $@
 $(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o $(PREFIX)/generation_config.o $(PREFIX)/sampling.o $(PREFIX)/model_index.o $(PREFIX)/model_loader.o $(PREFIX)/model_runtime.o
 	ar rcs $@ $^
 $(PREFIX)/test_engine: test_engine.c engine.c engine.h | $(PREFIX)
