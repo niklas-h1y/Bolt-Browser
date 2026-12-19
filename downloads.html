@@ -28,7 +28,7 @@
 <main>
   <div class="brand">Bolt Browser</div>
   <h1>Get the latest build.</h1>
-  <p>Choose your operating system package. Downloads are taken from the latest successful builds on the main branch.</p>
+  <p>Choose your operating system package. Downloads are taken from the latest successful platform builds on the main branch.</p>
   <label for="format">Choose download format</label>
   <select id="format" disabled><option>Loading available downloads…</option></select>
   <button id="download" disabled>Download Bolt Browser</button>
@@ -37,69 +37,56 @@
     <div id="build-info">Build information will appear here.</div>
     <div class="formats" id="available"></div>
   </div>
-  <p class="small">GitHub Actions provides build artifacts as ZIP archives. Each ZIP contains the selected installer file. Artifacts are retained by GitHub for a limited time and refreshed whenever a newer successful build is published.</p>
+  <p class="small">To make downloads public without requiring visitors to sign in, successful build artifacts are automatically copied to a rolling GitHub Release. The download links point directly to the installer files; older files are replaced as new platform builds succeed.</p>
   <p class="small"><a href="https://github.com/niklas-h1y/Bolt-Browser">Source code on GitHub</a> · <a href="https://github.com/niklas-h1y/Bolt-Browser/actions">Build history</a></p>
 </main>
 <script>
 (() => {
-  const owner='niklas-h1y', repo='Bolt-Browser', branch='main';
-  const api='https://api.github.com/repos/'+owner+'/'+repo;
-  const formats=[
-    {label:'Windows · EXE installer (ZIP)',ext:'.exe',artifact:'Bolt-Browser-Windows-Setup'},
-    {label:'macOS · DMG (ZIP)',ext:'.dmg',artifact:'Bolt-Browser-macOS-DMG'},
-    {label:'macOS · PKG (ZIP)',ext:'.pkg',artifact:'Bolt-Browser-macOS-PKG'},
-    {label:'Linux · DEB (ZIP)',ext:'.deb',artifact:'Bolt-Browser-Linux-DEB-x86_64'},
-    {label:'Linux · RPM (ZIP)',ext:'.rpm',artifact:'Bolt-Browser-Linux-RPM-x86_64'},
-    {label:'Linux · AppImage (ZIP)',ext:'.AppImage',artifact:'Bolt-Browser-Linux-AppImage-x86_64'}
-  ];
+  const api='https://api.github.com/repos/niklas-h1y/Bolt-Browser/releases/tags/latest';
   const select=document.getElementById('format'), button=document.getElementById('download');
   const status=document.getElementById('status'), info=document.getElementById('build-info'), chips=document.getElementById('available');
   let choices=[];
   const setStatus=(message,kind='')=>{status.textContent=message;status.className='status '+kind};
-  async function getJson(url){
-    const response=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});
-    if(!response.ok) throw new Error('GitHub API returned '+response.status);
-    return response.json();
-  }
   async function load(){
     try{
-      const data=await getJson(api+'/actions/runs?branch='+branch+'&status=success&per_page=100');
-      const runs=(data.workflow_runs||[]).filter(r=>r.conclusion==='success');
-      const found=[];
-      // Check newest successful workflow runs first; each format can come from its own workflow.
-      for(const run of runs){
-        const artifacts=await getJson(api+'/actions/runs/'+run.id+'/artifacts?per_page=100');
-        for(const artifact of (artifacts.artifacts||[])){
-          if(artifact.expired) continue;
-          const spec=formats.find(f=>f.artifact===artifact.name);
-          if(!spec||found.some(x=>x.spec.artifact===spec.artifact)) continue;
-          found.push({spec,artifact,run});
-        }
-        if(found.length===formats.length) break;
+      const response=await fetch(api,{headers:{Accept:'application/vnd.github+json'}});
+      if(!response.ok) throw new Error(response.status===404?'No public builds have been published yet':'GitHub API returned '+response.status);
+      const release=await response.json();
+      const assets=(release.assets||[]).filter(a=>a.state==='uploaded'&&a.browser_download_url);
+      const specs=[
+        {label:'Windows · EXE installer',test:n=>n.toLowerCase().endsWith('.exe'),ext:'.exe'},
+        {label:'macOS · DMG',test:n=>n.toLowerCase().endsWith('.dmg'),ext:'.dmg'},
+        {label:'macOS · PKG (Intel)',test:n=>n.toLowerCase().endsWith('.pkg')&&/x64|x86_64|intel/i.test(n),ext:'.pkg'},
+        {label:'macOS · PKG (Apple silicon)',test:n=>n.toLowerCase().endsWith('.pkg')&&/arm64|aarch64|apple/i.test(n),ext:'.pkg'},
+        {label:'Linux · DEB',test:n=>n.toLowerCase().endsWith('.deb'),ext:'.deb'},
+        {label:'Linux · RPM',test:n=>n.toLowerCase().endsWith('.rpm'),ext:'.rpm'},
+        {label:'Linux · AppImage',test:n=>n.toLowerCase().endsWith('.appimage'),ext:'.AppImage'}
+      ];
+      choices=[];
+      for(const spec of specs){
+        const asset=assets.find(a=>spec.test(a.name));
+        if(asset) choices.push({spec,asset});
       }
-      choices=found.sort((a,b)=>formats.findIndex(f=>f.artifact===a.spec.artifact)-formats.findIndex(f=>f.artifact===b.spec.artifact));
       select.replaceChildren();
       if(!choices.length){
-        select.add(new Option('No successful build artifacts available',''));
-        setStatus('No current successful artifacts were found. Check the build history and try again.','error');
+        select.add(new Option('No installer assets available',''));
+        setStatus('The latest public release does not contain any recognized installers yet.','error');
         return;
       }
-      for(const item of choices) select.add(new Option(item.spec.label,item.artifact.id));
+      choices.forEach(x=>select.add(new Option(x.spec.label+' · '+x.asset.name,x.asset.id)));
       select.disabled=false;button.disabled=false;
-      const latest=choices.reduce((a,b)=>new Date(a.run.created_at)>new Date(b.run.created_at)?a:b);
-      info.textContent='Latest available build: '+new Date(latest.run.created_at).toLocaleString()+' · '+latest.run.head_sha.slice(0,7);
+      info.textContent='Latest public build updated: '+new Date(release.updated_at).toLocaleString();
       chips.replaceChildren(...choices.map(x=>{const el=document.createElement('span');el.className='chip';el.textContent=x.spec.ext;return el;}));
-      setStatus(choices.length+' download format(s) available.','ok');
+      setStatus(choices.length+' direct download(s) available.','ok');
     }catch(error){
-      setStatus('Could not load downloads: '+error.message+'. Please try again later.','error');
       select.replaceChildren(new Option('Downloads temporarily unavailable',''));
+      setStatus('Could not load downloads: '+error.message+'. Please try again later.','error');
     }
   }
   button.addEventListener('click',()=>{
-    const choice=choices.find(x=>String(x.artifact.id)===select.value);
+    const choice=choices.find(x=>String(x.asset.id)===select.value);
     if(!choice)return;
-    // The artifact API responds with a redirect to GitHub's temporary archive URL.
-    window.location.href=api+'/actions/artifacts/'+choice.artifact.id+'/zip';
+    window.location.href=choice.asset.browser_download_url;
     setStatus('Starting download…');
   });
   load();
