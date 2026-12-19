@@ -782,6 +782,12 @@ function isAppUiSender(event) {
   try {
     if (!event?.sender || !event?.senderFrame || event.senderFrame !== event.sender.mainFrame) return false;
     const senderUrl = new URL(event.senderFrame.url);
+    const isManagedTab = [...tabs.values()].some(item =>
+      item.view.webContents === event.sender && !item.view.webContents.isDestroyed()
+    );
+    if (senderUrl.protocol === 'bolt:' && senderUrl.hostname === 'search' &&
+        senderUrl.pathname === '/' && !senderUrl.searchParams.has('page') &&
+        !senderUrl.hash) return Boolean(isManagedTab);
     if (senderUrl.protocol !== 'file:' || senderUrl.hash) return false;
     const allowedFiles = new Set(['index.html', 'newtab.html', 'extensions.html', 'internal.html', 'crash.html']);
     const senderFile = path.basename(decodeURIComponent(senderUrl.pathname)).toLowerCase();
@@ -791,12 +797,10 @@ function isAppUiSender(event) {
     const expectedPath = path.resolve(path.join(__dirname, path.basename(senderPath)));
     if (!allowedFiles.has(path.basename(senderPath)) || senderPath !== expectedPath) return false;
     const isBrowserUi = win && !win.isDestroyed() && event.sender === win.webContents;
-    const isManagedTab = [...tabs.values()].some(item =>
+    const isManagedFileTab = [...tabs.values()].some(item =>
       item.view.webContents === event.sender && !item.view.webContents.isDestroyed()
     );
-    if (senderUrl.protocol === 'bolt:' && senderUrl.hostname === 'search' &&
-        senderUrl.pathname === '/' && !senderUrl.hash) return Boolean(isManagedTab);
-    return Boolean(isBrowserUi || isManagedTab);
+    return Boolean(isBrowserUi || isManagedFileTab);
   } catch (_) { return false; }
 }
 function isExtensionsManagerSender(event) {
@@ -1383,7 +1387,8 @@ app.whenReady().then(async () => {
     if (host === 'quit') { app.quit(); return new Response('Bolt Browser is closing.', { status: 200 }); }
     const file = host === 'newtab' ? 'newtab.html' : host === 'search' ? 'search.html' : host === 'extensions' ? 'extensions.html' : ['history', 'privacy', 'help'].includes(host) ? 'internal.html' : null;
     if (!file) return new Response('Unknown Bolt internal page', { status: 404 });
-    const target = pathToFileURL(path.join(__dirname, file)).toString() + (file === 'internal.html' ? '?page=' + encodeURIComponent(host) : '');
+    const target = pathToFileURL(path.join(__dirname, file)).toString() +
+      (host === 'search' ? new URL(request.url).search : file === 'internal.html' ? '?page=' + encodeURIComponent(host) : '');
     return net.fetch(target);
   });
   ses.on('will-download', (_event, item) => {
