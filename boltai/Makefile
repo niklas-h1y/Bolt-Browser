@@ -13,7 +13,9 @@ $(PREFIX)/attention.o: attention.c attention.h engine.h memory.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c attention.c -o $@
 $(PREFIX)/transformer.o: transformer.c transformer.h attention.h engine.h memory.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c transformer.c -o $@
-$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o
+$(PREFIX)/model_config.o: model_config.c model_config.h | $(PREFIX)
+	$(CC) $(CFLAGS) -c model_config.c -o $@
+$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o
 	ar rcs $@ $^
 $(PREFIX)/test_engine: test_engine.c engine.c engine.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_engine.c engine.c -lm -o $@
@@ -21,9 +23,12 @@ $(PREFIX)/test_attention: test_attention.c attention.c attention.h engine.c engi
 	$(CC) $(CFLAGS) test_attention.c attention.c engine.c memory.c -lm -o $@
 $(PREFIX)/test_transformer: test_transformer.c transformer.c transformer.h attention.c attention.h engine.c engine.h memory.c memory.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_transformer.c transformer.c attention.c engine.c memory.c -lm -o $@
-test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer
+$(PREFIX)/test_model_config: test_model_config.c model_config.c model_config.h | $(PREFIX)
+	$(CC) $(CFLAGS) test_model_config.c model_config.c -lm -o $@
+test: $(PREFIX)/test_engine $(PREFIX)/test_attention $(PREFIX)/test_transformer $(PREFIX)/test_model_config
 	./$(PREFIX)/test_engine
 	./$(PREFIX)/test_attention
 	./$(PREFIX)/test_transformer
+	./$(PREFIX)/test_model_config
 clean:
 	rm -rf $(PREFIX)
