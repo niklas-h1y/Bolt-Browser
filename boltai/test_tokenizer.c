@@ -7,7 +7,10 @@
 int main(void) {
     bolt_tokenizer tokenizer = {0};
     assert(bolt_tokenizer_load_bpe_with_added(&tokenizer, "testdata/vocab.tsv", "testdata/merges.tsv", "testdata/added_tokens.tsv"));
-
+    uint32_t encoded[8] = {0};
+    size_t count = 0;
+    char decoded[8] = {0};
+    size_t decoded_length = 0;
 
     const char with_special[] = "a<|special|>b";
     const uint32_t special_expected[] = {0, 6, 1};
@@ -22,13 +25,9 @@ int main(void) {
     assert(memcmp(decoded, with_special, decoded_length) == 0);
 
     const uint32_t expected[] = {4};
-    uint32_t encoded[8] = {0};
-    size_t count = 0;
     assert(bolt_tokenizer_encode_piece(&tokenizer, "ab", 2, encoded, 8, &count));
     assert(count == 1 && encoded[0] == expected[0]);
 
-    char decoded[8] = {0};
-    size_t decoded_length = 0;
     assert(bolt_tokenizer_decode(&tokenizer, encoded, count, decoded, sizeof(decoded), &decoded_length));
     assert(decoded_length == 2 && memcmp(decoded, "ab", 2) == 0);
 
