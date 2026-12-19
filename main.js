@@ -487,6 +487,14 @@ function openExtensionsPage(webContents) { loadInternalPage(webContents, 'extens
 function navigateTo(input) {
   const value = String(input || '').trim();
   if (!value) return '';
+  // The branded Bolt Search address is a display URL for the internal search page.
+  try {
+    const branded = new URL(value);
+    if (branded.protocol === 'https:' && branded.hostname.toLowerCase() === 'bolt.browser.com' && branded.pathname === '/') {
+      const query = branded.searchParams.get('q');
+      if (query !== null) return 'bolt://search?q=' + encodeURIComponent(query);
+    }
+  } catch (_) {}
   // The official Chrome Web Store is a normal HTTPS destination, never an internal/blocked URL.
   if (/^https:\/\/chromewebstore\.google\.com\//i.test(value)) return value;
   const internalPage = internalPageForUrl(value);
