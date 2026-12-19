@@ -10,6 +10,8 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8');
 const browserUi = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const newTab = fs.readFileSync(path.join(root, 'newtab.html'), 'utf8');
 const searchPage = fs.readFileSync(path.join(root, 'search.html'), 'utf8');
+const searchProvider = fs.readFileSync(path.join(root, 'bolt-search.js'), 'utf8');
+const boltMain = fs.readFileSync(path.join(root, 'bolt-main.js'), 'utf8');
 
 test('address-bar text queries route into the first-party Bolt Search page', () => {
   assert.match(main, /return 'bolt:\/\/search\?q=' \+ encodeURIComponent\(value\)/);
@@ -30,4 +32,11 @@ test('Bolt Search owns its result page and invokes the browser search bridge', (
   assert.match(searchPage, /<title>Bolt Search<\/title>/);
   assert.match(searchPage, /window\.boltSearch\.search\(q\)/);
   assert.match(searchPage, /bolt:\/\/search\?q=/);
+});
+
+test('browser and BoltAI use the independent Bolt Search API, not an external search engine', () => {
+  assert.match(main, /searchBolt\(query,[\s\S]*?process\.env\.BOLT_SEARCH_API_URL\)/);
+  assert.match(boltMain, /searchBolt\(query,[\s\S]*?process\.env\.BOLT_SEARCH_API_URL\)/);
+  assert.match(searchProvider, /payload\.engine !== 'Bolt'/);
+  assert.doesNotMatch(searchProvider, /google\.com\/search|duckduckgo\.com|bing\.com\/search/i);
 });
