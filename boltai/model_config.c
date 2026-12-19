@@ -67,9 +67,15 @@ static int read_string(const char *json, const char *key, char *out, size_t cap)
 static int read_bool(const char *json, const char *key, int *out) {
     const char *p = find_key(json, key);
     if (!p) return 0;
-    if (strncmp(p, "true", 4) == 0) { *out = 1; return 1; }
-    if (strncmp(p, "false", 5) == 0) { *out = 0; return 1; }
-    return 0;
+    size_t length;
+    int value;
+    if (strncmp(p, "true", 4) == 0) { length = 4; value = 1; }
+    else if (strncmp(p, "false", 5) == 0) { length = 5; value = 0; }
+    else return 0;
+    p += length;
+    if (*p && !isspace((unsigned char)*p) && *p != ',' && *p != '}') return 0;
+    *out = value;
+    return 1;
 }
 
 int bolt_model_config_parse_qwen3(const char *json, bolt_model_config *config) {
