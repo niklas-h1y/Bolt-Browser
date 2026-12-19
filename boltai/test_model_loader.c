@@ -1,4 +1,5 @@
 #include "model_loader.h"
+#include "model_runtime.h"
 
 #include <assert.h>
 #include <stdint.h>
@@ -142,6 +143,20 @@ int main(void) {
     assert(bolt_model_layer_weights(&model, 0) == &model.layers[0]);
     assert(bolt_model_layer_weights(&model, 1) == NULL);
     assert(bolt_model_get_tokenizer(&model) != NULL);
+
+    bolt_model_runtime runtime = {0};
+    assert(bolt_model_runtime_init(&runtime, &model, 1234));
+    const uint32_t prompt[] = {1, 3};
+    uint32_t generated[3] = {UINT32_MAX, UINT32_MAX, UINT32_MAX};
+    size_t generated_count = 0;
+    assert(bolt_model_runtime_generate(&runtime, prompt, 2, 3,
+                                       generated, 3, &generated_count));
+    assert(generated_count == 3);
+    assert(generated[0] == 0 && generated[1] == 0 && generated[2] == 0);
+    assert(bolt_model_runtime_logits(&runtime) != NULL);
+    bolt_model_runtime_reset(&runtime);
+    assert(runtime.position == 0);
+    bolt_model_runtime_free(&runtime);
 
     bolt_transformer_config config = {0};
     assert(bolt_model_transformer_config(&model, &config));

@@ -71,10 +71,11 @@ void bolt_model_runtime_free(bolt_model_runtime *runtime) {
 }
 
 void bolt_model_runtime_reset(bolt_model_runtime *runtime) {
-    if (!runtime || !runtime->model || runtime->failed) return;
+    if (!runtime || !runtime->model) return;
     for (size_t i = 0; i < runtime->cache_count; ++i)
         bolt_kv_cache_reset(&runtime->caches[i]);
     runtime->position = 0;
+    runtime->failed = 0;
 }
 
 int bolt_model_runtime_forward(bolt_model_runtime *runtime, uint32_t token_id) {
@@ -137,7 +138,7 @@ int bolt_model_runtime_generate(bolt_model_runtime *runtime,
                                 uint32_t *output_tokens,
                                 size_t output_capacity,
                                 size_t *output_count) {
-    if (!runtime || !runtime->model || runtime->failed || !prompt_tokens ||
+    if (!runtime || !runtime->model || !prompt_tokens ||
         prompt_count == 0 || max_new_tokens == 0 || !output_tokens ||
         !output_count || max_new_tokens > output_capacity ||
         prompt_count > runtime->transformer.context_capacity ||
