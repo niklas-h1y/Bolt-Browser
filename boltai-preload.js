@@ -1,5 +1,6 @@
 require('./preload.js');
 const {contextBridge,ipcRenderer}=require('electron');
+// BoltAI's sidebar is part of the browser chrome; the main process reserves its width.
 if(window.location.protocol==='file:'&&window.location.pathname.endsWith('/index.html')){
 contextBridge.exposeInMainWorld('boltAI',{chat:p=>ipcRenderer.invoke('boltai:chat',p),summarize:()=>ipcRenderer.invoke('boltai:summarize'),status:()=>ipcRenderer.invoke('boltai:status'),toggleSidebar:open=>ipcRenderer.invoke('boltai:sidebar-toggle',Boolean(open))});
 window.addEventListener('DOMContentLoaded',()=>{
