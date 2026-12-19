@@ -34,7 +34,7 @@ static void test_generation_config(void) {
     strcpy(invalid, valid_json);
     char *top_p = strstr(invalid, "\"top_p\":0.8");
     assert(top_p);
-    top_p[strlen("\"top_p\":")] = '0';
+    top_p[strlen("\"top_p\":")] = '2';
     assert(!bolt_generation_config_parse(invalid, 151936, &config));
 }
 

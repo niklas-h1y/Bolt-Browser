@@ -49,8 +49,10 @@ int bolt_sample_logits_f32(const float *logits, size_t vocabulary_size,
     candidate *items = (candidate *)malloc(vocabulary_size * sizeof(candidate));
     if (!items) return 0;
     const float inverse_temperature = 1.0f / config->temperature;
+    if (!isfinite(inverse_temperature)) { free(items); return 0; }
     for (size_t i = 0; i < vocabulary_size; ++i) {
         items[i].score = logits[i] * inverse_temperature;
+        if (!isfinite(items[i].score)) { free(items); return 0; }
         items[i].id = (uint32_t)i;
     }
     qsort(items, vocabulary_size, sizeof(candidate), compare_candidate);

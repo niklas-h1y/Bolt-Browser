@@ -69,6 +69,7 @@ The official repository currently publishes three sharded `safetensors` weight f
 - [ ] Single-shard safetensors BF16/F16/F32 reader implemented; multi-shard model mapping and quantized kernels pending.
 - [ ] Reference-logit parity for RoPE, normalization, attention, MLP, and full-block outputs.
 - [x] Sequential causal prefill for one transformer block; full model forward, final norm/logits, sampling, and end-to-end inference pending.
+- [x] Generation configuration parser for BOS/PAD, multiple EOS IDs, temperature, top-k, and top-p; sampler kernel added (reference sampling parity pending).
 - [ ] Hardware and memory benchmarks.
 
 Do not describe BoltAI as having loaded or run this model until the final validation items are complete.
