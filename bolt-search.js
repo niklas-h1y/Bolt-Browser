@@ -2,7 +2,7 @@
 
 function decodeCodePoint(value) {
   if (!Number.isInteger(value) || value < 0 || value > 0x10ffff ||
-      (value >= 0xd800 && value <= 0xdfff)) return '\\uFFFD';
+      (value >= 0xd800 && value <= 0xdfff)) return '\uFFFD';
   return String.fromCodePoint(value);
 }
 
