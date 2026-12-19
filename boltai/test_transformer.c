@@ -89,8 +89,63 @@ static void test_single_token_block(void) {
     bolt_transformer_workspace_free(&workspace);
 }
 
+
+static void test_causal_prefill_matches_incremental_decode(void) {
+    const bolt_transformer_config config = {
+        .hidden_size = 4,
+        .intermediate_size = 4,
+        .query_head_count = 2,
+        .kv_head_count = 1,
+        .head_dimension = 2,
+        .context_capacity = 2,
+        .rms_norm_epsilon = 1e-6f,
+        .rope_theta = 10000.0f
+    };
+    const float norm[] = {1, 1, 1, 1};
+    const float query[16] = {0};
+    const float key[8] = {0};
+    const float value[] = {1, 0, 0, 1, 0, 0, 0, 0};
+    const float qk_norm[] = {1, 1};
+    const float attention_output[] = {
+        1, 0, 0, 0, 0, 1, 0, 0,
+        0, 0, 1, 0, 0, 0, 0, 1
+    };
+    const float gate[16] = {0};
+    const float up[16] = {0};
+    const float down[16] = {0};
+    const bolt_transformer_weights weights = {
+        .input_norm = norm, .query = query, .key = key, .value = value,
+        .query_norm = qk_norm, .key_norm = qk_norm,
+        .attention_output = attention_output, .post_attention_norm = norm,
+        .mlp_gate = gate, .mlp_up = up, .mlp_down = down
+    };
+    const float tokens[] = {1, 2, 3, 4, 4, 3, 2, 1};
+    float expected[8] = {0}, actual[8] = {0};
+    bolt_transformer_workspace decode_workspace = {0}, prefill_workspace = {0};
+    bolt_kv_cache decode_cache = {0}, prefill_cache = {0};
+    assert(bolt_transformer_workspace_init(&decode_workspace, &config));
+    assert(bolt_transformer_workspace_init(&prefill_workspace, &config));
+    assert(bolt_kv_cache_init(&decode_cache, 2, 1, 2));
+    assert(bolt_kv_cache_init(&prefill_cache, 2, 1, 2));
+    assert(bolt_transformer_block_f32(&config, &weights, &decode_cache,
+                                      tokens, expected, 0, &decode_workspace));
+    assert(bolt_transformer_block_f32(&config, &weights, &decode_cache,
+                                      tokens + 4, expected + 4, 1, &decode_workspace));
+    assert(bolt_transformer_prefill_f32(&config, &weights, &prefill_cache,
+                                        tokens, actual, 2, &prefill_workspace));
+    assert(prefill_cache.length == 2);
+    for (size_t i = 0; i < 8; ++i) assert(near(actual[i], expected[i]));
+    assert(!bolt_transformer_prefill_f32(&config, &weights, &prefill_cache,
+                                         tokens, actual, 1, &prefill_workspace));
+    bolt_kv_cache_free(&decode_cache);
+    bolt_kv_cache_free(&prefill_cache);
+    bolt_transformer_workspace_free(&decode_workspace);
+    bolt_transformer_workspace_free(&prefill_workspace);
+}
+
 int main(void) {
     test_single_token_block();
+    test_causal_prefill_matches_incremental_decode();
     puts("BoltAI transformer block tests passed.");
     return 0;
 }

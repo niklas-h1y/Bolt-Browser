@@ -180,3 +180,26 @@ int bolt_transformer_block_f32(const bolt_transformer_config *c,
     (void)mlp_matrix;
     return finite_array(output, c->hidden_size);
 }
+
+
+int bolt_transformer_prefill_f32(const bolt_transformer_config *config,
+                                 const bolt_transformer_weights *weights,
+                                 bolt_kv_cache *cache,
+                                 const float *input, float *output,
+                                 size_t token_count,
+                                 bolt_transformer_workspace *workspace) {
+    size_t total_elements;
+    if (!config || !cache || !input || !output || !workspace ||
+        token_count == 0 ||
+        !checked_product(token_count, config->hidden_size, &total_elements) ||
+        token_count > cache->capacity - cache->length ||
+        !finite_array(input, total_elements)) return 0;
+    for (size_t token = 0; token < token_count; ++token) {
+        const float *token_input = input + token * config->hidden_size;
+        float *token_output = output + token * config->hidden_size;
+        if (!bolt_transformer_block_f32(config, weights, cache,
+                                        token_input, token_output,
+                                        cache->length, workspace)) return 0;
+    }
+    return 1;
+}

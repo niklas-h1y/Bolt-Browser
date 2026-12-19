@@ -68,7 +68,7 @@ void bolt_transformer_workspace_free(bolt_transformer_workspace *workspace);
  * pre-attention RMSNorm, Q/K/V projections and per-head Q/K RMSNorm, RoPE,
  * GQA, attention projection + residual, post-attention RMSNorm, gated SiLU
  * MLP, and the final residual. It does not perform embeddings, final norm,
- * logits, multi-token prefill, or model-level sampling.
+ * logits, or model-level sampling.
  */
 int bolt_transformer_block_f32(const bolt_transformer_config *config,
                                const bolt_transformer_weights *weights,
@@ -76,6 +76,16 @@ int bolt_transformer_block_f32(const bolt_transformer_config *config,
                                const float *input, float *output,
                                size_t position,
                                bolt_transformer_workspace *workspace);
+
+/* Causal multi-token prefill using the same numerically defined one-token
+ * block in sequence. Input/output are [token_count][hidden_size]. The cache
+ * is extended by token_count positions. In-place input/output is supported. */
+int bolt_transformer_prefill_f32(const bolt_transformer_config *config,
+                                 const bolt_transformer_weights *weights,
+                                 bolt_kv_cache *cache,
+                                 const float *input, float *output,
+                                 size_t token_count,
+                                 bolt_transformer_workspace *workspace);
 
 #ifdef __cplusplus
 }
