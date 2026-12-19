@@ -69,8 +69,7 @@ static int load_vocab(tokenizer_impl *impl, const char *path) {
     size_t capacity = 0;
     while (fgets(line, sizeof(line), file)) {
         size_t n = strlen(line);
-        if (n == sizeof(line) - 1 && line[n - 1] != '\n' && !feof(file)) { fclose(file); return 0; }
-        if (n == sizeof(line) - 1 && line[n - 1] != '\n' && !feof(file)) { fclose(file); return 0; }
+        if (n == sizeof(line) - 1 && line[n - 1] != '\n') { fclose(file); return 0; }
         if (n && line[n - 1] == '\n') line[--n] = '\0';
         if (n && line[n - 1] == '\r') line[--n] = '\0';
         if (n == 0) continue;
@@ -119,6 +118,7 @@ static int load_merges(tokenizer_impl *impl, const char *path) {
     size_t capacity = 0;
     while (fgets(line, sizeof(line), file)) {
         size_t n = strlen(line);
+        if (n == sizeof(line) - 1 && line[n - 1] != '\n') { fclose(file); return 0; }
         if (n && line[n - 1] == '\n') line[--n] = '\0';
         if (n && line[n - 1] == '\r') line[--n] = '\0';
         if (n == 0 || line[0] == '#') continue;
