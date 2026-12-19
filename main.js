@@ -46,6 +46,23 @@ const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
 const sessionPath = () => path.join(app.getPath('userData'), 'session.json');
 function loadSettings() { try { const saved = JSON.parse(fs.readFileSync(settingsPath(), 'utf8')); permissionSettings = { ...DEFAULT_PERMISSION_SETTINGS, ...(saved.permissions || {}) }; siteOverrides = saved.siteOverrides && typeof saved.siteOverrides === 'object' && !Array.isArray(saved.siteOverrides) ? saved.siteOverrides : {}; shieldEnabled = saved.shieldEnabled !== false; uiSettings = { ...uiSettings, ...(saved.uiSettings || {}) }; workspaces = Array.isArray(saved.workspaces) ? [...new Set(saved.workspaces.filter(name => typeof name === 'string' && /^[\w -]{1,24}$/.test(name)))].slice(0, 12) : ['Personal']; if (!workspaces.length) workspaces = ['Personal']; activeWorkspace = workspaces.includes(saved.activeWorkspace) ? saved.activeWorkspace : workspaces[0]; historyEntries = Array.isArray(saved.history) ? saved.history.filter(entry => entry && typeof entry.url === 'string' && (entry.url.startsWith('http://') || entry.url.startsWith('https://'))).slice(-500) : []; } catch (_) {} }
 function saveSettings() { fs.mkdirSync(path.dirname(settingsPath()), { recursive: true }); fs.writeFileSync(settingsPath(), JSON.stringify({ permissions: permissionSettings, siteOverrides, shieldEnabled, uiSettings, workspaces, activeWorkspace, history: historyEntries }, null, 2), 'utf8'); }
+
+const boltProtocolSessions = new WeakSet();
+function handleBoltProtocol(request) {
+  const host = new URL(request.url).hostname;
+  if (host === 'quit') { app.quit(); return new Response('Bolt Browser is closing.', { status: 200 }); }
+  const file = host === 'newtab' ? 'newtab.html' : host === 'search' ? 'search.html' : host === 'extensions' ? 'extensions.html' : ['history', 'privacy', 'help'].includes(host) ? 'internal.html' : null;
+  if (!file) return new Response('Unknown Bolt internal page', { status: 404 });
+  const target = pathToFileURL(path.join(__dirname, file)).toString() +
+    (host === 'search' ? new URL(request.url).search : file === 'internal.html' ? '?page=' + encodeURIComponent(host) : '');
+  return net.fetch(target);
+}
+function registerBoltProtocol(ses) {
+  if (!ses || boltProtocolSessions.has(ses)) return;
+  ses.protocol.handle('bolt', handleBoltProtocol);
+  boltProtocolSessions.add(ses);
+}
+
 function isChromeWebStoreRequest(details) {
   try {
     const requestUrl = new URL(details.url);
@@ -97,6 +114,7 @@ function workspaceSession(name) {
   const key = workspacePartition(name);
   if (workspaceSessions.has(key)) return workspaceSessions.get(key);
   const ses = session.fromPartition(key);
+  registerBoltProtocol(ses);
   const ua = cleanChromeUserAgent(ses.getUserAgent());
   ses.setUserAgent(ua);
   ses.webRequest.onBeforeSendHeaders((details, callback) => { details.requestHeaders['User-Agent'] = ua; details.requestHeaders['Accept-Language'] = 'en-US,en;q=0.9'; callback({ requestHeaders: details.requestHeaders }); });
@@ -466,6 +484,7 @@ function createTab(url = 'bolt://newtab', options = {}) {
   const privateSession = incognito || ephemeral;
   const tabWorkspace = typeof options.workspace === 'string' && workspaces.includes(options.workspace) ? options.workspace : activeWorkspace;
   const tabSession = privateSession ? session.fromPartition((ephemeral ? 'bolt-ephemeral-' : 'bolt-incognito-') + crypto.randomUUID()) : workspaceSession(tabWorkspace);
+  registerBoltProtocol(tabSession);
   if (privateSession) {
     const ua = cleanChromeUserAgent(tabSession.getUserAgent());
     tabSession.setUserAgent(ua);
@@ -1382,15 +1401,7 @@ app.whenReady().then(async () => {
       catch (error) { console.error('WebAuthn authenticator selection failed:', error); callback(); }
     });
   }
-  protocol.handle('bolt', request => {
-    const host = new URL(request.url).hostname;
-    if (host === 'quit') { app.quit(); return new Response('Bolt Browser is closing.', { status: 200 }); }
-    const file = host === 'newtab' ? 'newtab.html' : host === 'search' ? 'search.html' : host === 'extensions' ? 'extensions.html' : ['history', 'privacy', 'help'].includes(host) ? 'internal.html' : null;
-    if (!file) return new Response('Unknown Bolt internal page', { status: 404 });
-    const target = pathToFileURL(path.join(__dirname, file)).toString() +
-      (host === 'search' ? new URL(request.url).search : file === 'internal.html' ? '?page=' + encodeURIComponent(host) : '');
-    return net.fetch(target);
-  });
+  registerBoltProtocol(session.defaultSession);
   ses.on('will-download', (_event, item) => {
     const filename = item.getFilename();
     const downloadId = `${Date.now()}-${Math.random().toString(16).slice(2)}`;
