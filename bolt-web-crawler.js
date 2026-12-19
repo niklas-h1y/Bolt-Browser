@@ -1,5 +1,7 @@
 'use strict';
 
+const dns = require('node:dns/promises');
+const net = require('node:net');
 const { extractPage } = require('./bolt-search-crawler');
 
 const MAX_REDIRECTS = 5;
@@ -23,6 +25,26 @@ function isAllowedUrl(value) {
   }
   if (host.includes(':')) return false;
   return true;
+}
+
+function isPublicAddress(address) {
+  const version = net.isIP(address);
+  if (version === 4) {
+    const parts = address.split('.').map(Number);
+    const [a, b, c] = parts;
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && (b === 168 || (b === 0 && c === 0) || (b === 0 && c === 2))) ||
+      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+      (a === 203 && b === 0 && c === 113));
+  }
+  if (version === 6) {
+    const first = parseInt(address.split(':')[0] || '0', 16);
+    return first >= 0x2000 && first <= 0x3fff && !/^2001:db8:/i.test(address);
+  }
+  return false;
 }
 
 function parseRobots(text, agent = 'BoltBot') {
@@ -69,6 +91,7 @@ class BoltWebCrawler {
     if (typeof options.fetch !== 'function') throw new TypeError('A fetch implementation is required.');
     this.index = options.index;
     this.fetch = options.fetch;
+    this.resolveHost = options.resolveHost || (hostname => dns.lookup(hostname, { all: true, verbatim: true }));
     this.maxPages = Math.max(1, Math.min(500, options.maxPages || 50));
     this.maxDepth = Math.max(0, Math.min(5, options.maxDepth ?? 2));
     this.delayMs = Math.max(0, Math.min(30000, options.delayMs ?? 1000));
@@ -78,8 +101,16 @@ class BoltWebCrawler {
 
   async _request(url) {
     let current = new URL(url);
+    const initialOrigin = current.origin;
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
       if (!isAllowedUrl(current.href)) throw new Error('Crawler blocked a non-public or unsupported URL.');
+      if (current.origin !== initialOrigin) throw new Error('Crawler blocked a cross-origin redirect.');
+      const addresses = net.isIP(current.hostname)
+        ? [{ address: current.hostname }]
+        : await this.resolveHost(current.hostname);
+      if (!addresses.length || addresses.some(item => !isPublicAddress(item.address))) {
+        throw new Error('Crawler blocked a host that resolves to a non-public IP address.');
+      }
       const response = await this.fetch(current.href, {
         redirect: 'manual',
         signal: AbortSignal.timeout(15000),
@@ -188,4 +219,4 @@ class BoltWebCrawler {
   }
 }
 
-module.exports = { BoltWebCrawler, isAllowedUrl, parseRobots };
+module.exports = { BoltWebCrawler, isAllowedUrl, isPublicAddress, parseRobots };
