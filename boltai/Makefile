@@ -17,7 +17,7 @@ $(PREFIX)/model_config.o: model_config.c model_config.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c model_config.c -o $@
 $(PREFIX)/tokenizer.o: tokenizer.c tokenizer.h | $(PREFIX)
 	$(CC) $(CFLAGS) -c tokenizer.c -o $@
-$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o $(PREFIX)/safetensors.o
+$(PREFIX)/libboltai.a: $(PREFIX)/engine.o $(PREFIX)/memory.o $(PREFIX)/attention.o $(PREFIX)/transformer.o $(PREFIX)/model_config.o $(PREFIX)/tokenizer.o $(PREFIX)/safetensors.o
 	ar rcs $@ $^
 $(PREFIX)/test_engine: test_engine.c engine.c engine.h | $(PREFIX)
 	$(CC) $(CFLAGS) test_engine.c engine.c -lm -o $@
