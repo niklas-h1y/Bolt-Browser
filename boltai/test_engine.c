@@ -42,6 +42,10 @@ static void test_softmax(void) {
     bolt_softmax_f32(infinities, 3);
     assert(infinities[0] == 0.5f && infinities[1] == 0.0f &&
            infinities[2] == 0.5f);
+
+    float negative_infinities[] = {-INFINITY, -INFINITY};
+    bolt_softmax_f32(negative_infinities, 2);
+    assert(negative_infinities[0] == 0.5f && negative_infinities[1] == 0.5f);
 }
 
 static void test_silu(void) {
