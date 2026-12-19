@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const crypto = require('node:crypto');
 const os = require('node:os');
-const { searchBolt } = require('./bolt-search');
+const { searchBolt, resolveEndpoint } = require('./bolt-search');
 const extractZip = require('extract-zip');
 const { configurePermissions, DEFAULTS: DEFAULT_PERMISSION_SETTINGS } = require('./permissions');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
@@ -34,7 +34,7 @@ let siteOverrides = {};
 let shieldEnabled = true;
 let blockedRequestCount = 0;
 let shieldRequestListener = null;
-let uiSettings = { theme: 'bolt-dark', accent: '#b8f36b', searchEngine: 'bolt', startup: 'newtab', newTabBackground: 'default', newTabBackgroundImage: '', restoreSession: true };
+let uiSettings = { theme: 'bolt-dark', accent: '#b8f36b', searchEngine: 'bolt', searchServiceUrl: process.env.BOLT_SEARCH_API_URL || '', startup: 'newtab', newTabBackground: 'default', newTabBackgroundImage: '', restoreSession: true };
 let sessionSaveTimer = null;
 let resourceMonitorTimer = null;
 let updateState = { status: 'idle' };
@@ -827,11 +827,25 @@ function isExtensionsManagerSender(event) {
 }
 
 
+ipcMain.handle('search:get-endpoint', event => {
+  if (!isAppUiSender(event)) throw new Error('Bolt Search access denied.');
+  return uiSettings.searchServiceUrl || process.env.BOLT_SEARCH_API_URL || '';
+});
+
+ipcMain.handle('search:configure', (event, endpoint) => {
+  if (!isAppUiSender(event)) throw new Error('Bolt Search access denied.');
+  if (typeof endpoint !== 'string' || endpoint.length > 2048) throw new Error('Enter a valid Bolt Search server URL.');
+  const normalized = new URL(resolveEndpoint(endpoint)).origin;
+  uiSettings.searchServiceUrl = normalized;
+  saveSettings();
+  return normalized;
+});
+
 ipcMain.handle('search:query', async (event, query) => {
   if (!isAppUiSender(event)) throw new Error('Bolt Search access denied.');
   if (typeof query !== 'string' || !query.trim() || query.length > 400)
     throw new Error('Enter a search query of up to 400 characters.');
-  return searchBolt(query, (url, options) => net.fetch(url, options), process.env.BOLT_SEARCH_API_URL);
+  return searchBolt(query, (url, options) => net.fetch(url, options), uiSettings.searchServiceUrl || process.env.BOLT_SEARCH_API_URL);
 });
 
 ipcMain.handle('history:list', event => {
