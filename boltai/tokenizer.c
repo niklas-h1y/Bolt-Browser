@@ -9,6 +9,11 @@ typedef struct vocab_entry {
     uint32_t id;
 } vocab_entry;
 
+typedef struct added_entry {
+    char *text;
+    uint32_t id;
+} added_entry;
+
 typedef struct merge_entry {
     char *left;
     char *right;
@@ -21,6 +26,8 @@ typedef struct tokenizer_impl {
     size_t vocab_count;
     merge_entry *merges;
     size_t merge_count;
+    added_entry *added_tokens;
+    size_t added_count;
 } tokenizer_impl;
 
 static char *copy_string(const char *s) {
@@ -59,6 +66,8 @@ static void free_impl(tokenizer_impl *impl) {
     free(impl->by_text);
     free(impl->by_id);
     free(impl->merges);
+    for (size_t i = 0; i < impl->added_count; ++i) free(impl->added_tokens[i].text);
+    free(impl->added_tokens);
     free(impl);
 }
 
@@ -156,19 +165,77 @@ static int load_merges(tokenizer_impl *impl, const char *path) {
     return 1;
 }
 
-int bolt_tokenizer_load_bpe(bolt_tokenizer *tokenizer,
-                            const char *vocabulary_path,
-                            const char *merges_path) {
+static int load_added_tokens(tokenizer_impl *impl, const char *path) {
+    if (!path) return 1;
+    FILE *file = fopen(path, "rb");
+    if (!file) return 0;
+    char line[8192];
+    size_t capacity = 0;
+    while (fgets(line, sizeof(line), file)) {
+        size_t n = strlen(line);
+        if (n == sizeof(line) - 1 && line[n - 1] != '\n') { fclose(file); return 0; }
+        if (n && line[n - 1] == '\n') line[--n] = '\0';
+        if (n && line[n - 1] == '\r') line[--n] = '\0';
+        if (n == 0 || line[0] == '#') continue;
+        char *tab = strchr(line, '\t');
+        if (!tab || tab == line || !tab[1] || strchr(tab + 1, '\t')) { fclose(file); return 0; }
+        *tab++ = '\0';
+        for (const char *digit = line; *digit; ++digit) {
+            if (*digit < '0' || *digit > '9') { fclose(file); return 0; }
+        }
+        char *end = NULL;
+        unsigned long value = strtoul(line, &end, 10);
+        if (!end || end == line || *end || value > UINT32_MAX) { fclose(file); return 0; }
+        int found = 0;
+        for (size_t i = 0; i < impl->vocab_count; ++i) {
+            if (impl->by_text[i].id == (uint32_t)value &&
+                strcmp(impl->by_text[i].text, tab) == 0) { found = 1; break; }
+        }
+        if (!found) { fclose(file); return 0; }
+        for (size_t i = 0; i < impl->added_count; ++i) {
+            if (impl->added_tokens[i].id == (uint32_t)value ||
+                strcmp(impl->added_tokens[i].text, tab) == 0) { fclose(file); return 0; }
+        }
+        if (impl->added_count == capacity) {
+            size_t next = capacity ? capacity * 2 : 32;
+            if (next < capacity || next > SIZE_MAX / sizeof(added_entry)) { fclose(file); return 0; }
+            added_entry *grown = (added_entry *)realloc(impl->added_tokens, next * sizeof(*grown));
+            if (!grown) { fclose(file); return 0; }
+            impl->added_tokens = grown;
+            capacity = next;
+        }
+        impl->added_tokens[impl->added_count].text = copy_string(tab);
+        impl->added_tokens[impl->added_count].id = (uint32_t)value;
+        if (!impl->added_tokens[impl->added_count].text) { fclose(file); return 0; }
+        ++impl->added_count;
+    }
+    int ok = !ferror(file);
+    fclose(file);
+    return ok;
+}
+
+int bolt_tokenizer_load_bpe_with_added(bolt_tokenizer *tokenizer,
+                                       const char *vocabulary_path,
+                                       const char *merges_path,
+                                       const char *added_tokens_path) {
     if (!tokenizer || !vocabulary_path || !merges_path || tokenizer->implementation)
         return 0;
     tokenizer_impl *impl = (tokenizer_impl *)calloc(1, sizeof(*impl));
     if (!impl) return 0;
-    if (!load_vocab(impl, vocabulary_path) || !load_merges(impl, merges_path)) {
+    if (!load_vocab(impl, vocabulary_path) || !load_merges(impl, merges_path) ||
+        !load_added_tokens(impl, added_tokens_path)) {
         free_impl(impl);
         return 0;
     }
     tokenizer->implementation = impl;
     return 1;
+}
+
+int bolt_tokenizer_load_bpe(bolt_tokenizer *tokenizer,
+                            const char *vocabulary_path,
+                            const char *merges_path) {
+    return bolt_tokenizer_load_bpe_with_added(tokenizer, vocabulary_path,
+                                              merges_path, NULL);
 }
 
 void bolt_tokenizer_destroy(bolt_tokenizer *tokenizer) {
@@ -302,6 +369,61 @@ int bolt_tokenizer_encode_piece(const bolt_tokenizer *tokenizer,
     for (size_t i = 0; i < count; ++i) free(symbols[i]);
     free(symbols);
     return ok;
+}
+
+int bolt_tokenizer_encode_text(const bolt_tokenizer *tokenizer,
+                               const char *utf8, size_t utf8_length,
+                               uint32_t *output, size_t output_capacity,
+                               size_t *output_count) {
+    if (!tokenizer || !tokenizer->implementation || (!utf8 && utf8_length) ||
+        !output_count || utf8_length > SIZE_MAX / sizeof(uint32_t)) return 0;
+    const tokenizer_impl *impl = (const tokenizer_impl *)tokenizer->implementation;
+    uint32_t *temporary = (uint32_t *)calloc(utf8_length ? utf8_length : 1, sizeof(uint32_t));
+    if (!temporary) return 0;
+    size_t produced = 0, segment_start = 0, position = 0;
+    while (position < utf8_length) {
+        const added_entry *matched = NULL;
+        size_t matched_length = 0;
+        for (size_t i = 0; i < impl->added_count; ++i) {
+            size_t length = strlen(impl->added_tokens[i].text);
+            if (length > matched_length && length <= utf8_length - position &&
+                memcmp(utf8 + position, impl->added_tokens[i].text, length) == 0) {
+                matched = &impl->added_tokens[i];
+                matched_length = length;
+            }
+        }
+        if (!matched) { ++position; continue; }
+        if (position > segment_start) {
+            size_t count = 0;
+            if (!bolt_tokenizer_encode_piece(tokenizer, utf8 + segment_start,
+                    position - segment_start, temporary + produced,
+                    utf8_length - produced, &count)) {
+                free(temporary); *output_count = produced + count; return 0;
+            }
+            produced += count;
+        }
+        if (produced >= utf8_length) { free(temporary); return 0; }
+        temporary[produced++] = matched->id;
+        position += matched_length;
+        segment_start = position;
+    }
+    if (segment_start < utf8_length) {
+        size_t count = 0;
+        if (!bolt_tokenizer_encode_piece(tokenizer, utf8 + segment_start,
+                utf8_length - segment_start, temporary + produced,
+                utf8_length - produced, &count)) {
+            free(temporary); *output_count = produced + count; return 0;
+        }
+        produced += count;
+    }
+    *output_count = produced;
+    if (output_capacity < produced || (produced && !output)) {
+        free(temporary);
+        return 0;
+    }
+    if (produced) memcpy(output, temporary, produced * sizeof(uint32_t));
+    free(temporary);
+    return 1;
 }
 
 static int decode_symbol(const char *token, unsigned char *bytes, size_t capacity, size_t *length) {

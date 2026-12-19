@@ -17,17 +17,17 @@ It writes:
 - `vocab.tsv`: one `decimal_id<TAB>token` entry per line.
 - `merges.tsv`: one `left_token<TAB>right_token` pair per line, in original
   rank order.
-- `added_tokens.json`: source added-token records for the special-token
-  layer (not yet consumed by the C primitive).
+- `added_tokens.tsv`: added-token ID and exact literal content, consumed by the native special-token matcher.
+- `added_tokens.json`: original source added-token records, retained for metadata and future flag support.
 
-The native loader consumes the first two files. Merge order is preserved as
-rank, even though an internal sorted index is used for lookup.
+The native loader consumes vocab.tsv and merges.tsv; the extended loader also consumes added_tokens.tsv. Merge order is preserved as rank, even though an internal sorted index is used for lookup. Added-token literals are recognized before ordinary BPE pieces.
 
 ## Current API boundary
 
 `bolt_tokenizer_encode_piece` accepts **one already-pretokenized UTF-8
-piece**, not an arbitrary full prompt. It applies the GPT-2 byte-to-Unicode
-mapping and BPE merges. The model's exact pre-tokenizer (including Unicode
+piece**. `bolt_tokenizer_encode_text` additionally recognizes exact added-token
+strings before applying BPE to ordinary spans. The model's exact Unicode
+pre-tokenizer is still required for arbitrary text. The model's exact pre-tokenizer (including Unicode
 regular-expression splitting rules), added/special-token recognition, and
 chat-template handling must run above this primitive.
 
@@ -37,5 +37,6 @@ token-for-token comparison against the official tokenizer across ordinary
 text, whitespace, multilingual text, special tokens, and chat templates.
 
 The tiny `testdata` files are synthetic fixtures only. They are not Qwen3
-model assets. No model weights or tokenizer assets are bundled in this source
+model assets. Added-token matching does not yet implement all Hugging Face
+AddedToken flags such as `lstrip`, `rstrip`, `single_word`, and normalization. No model weights or tokenizer assets are bundled in this source
 tree.

@@ -19,6 +19,10 @@ typedef struct bolt_tokenizer {
 int bolt_tokenizer_load_bpe(bolt_tokenizer *tokenizer,
                             const char *vocabulary_path,
                             const char *merges_path);
+int bolt_tokenizer_load_bpe_with_added(bolt_tokenizer *tokenizer,
+                                       const char *vocabulary_path,
+                                       const char *merges_path,
+                                       const char *added_tokens_path);
 void bolt_tokenizer_destroy(bolt_tokenizer *tokenizer);
 
 /* Encodes one already-pretokenized UTF-8 piece. The caller must apply the
@@ -28,6 +32,14 @@ int bolt_tokenizer_encode_piece(const bolt_tokenizer *tokenizer,
                                 const char *utf8, size_t utf8_length,
                                 uint32_t *output, size_t output_capacity,
                                 size_t *output_count);
+
+/* Encodes text while recognizing exact added-token strings before BPE.
+ * Ordinary text still must be split with the model's exact pre-tokenizer
+ * before claiming full tokenizer compatibility. */
+int bolt_tokenizer_encode_text(const bolt_tokenizer *tokenizer,
+                               const char *utf8, size_t utf8_length,
+                               uint32_t *output, size_t output_capacity,
+                               size_t *output_count);
 
 /* Decodes ordinary byte-level BPE token IDs to UTF-8 bytes.
  * Added/special tokens are deliberately handled by the higher-level

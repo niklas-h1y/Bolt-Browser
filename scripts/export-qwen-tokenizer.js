@@ -25,19 +25,46 @@ function main() {
   }
 
   fs.mkdirSync(outputDir, { recursive: true });
-  const vocab = Object.entries(source.model.vocab)
-    .map(([token, id]) => {
-      if (!Number.isSafeInteger(id) || id < 0 || token.includes("\t") ||
-          token.includes("\n") || token.includes("\r")) {
-        throw new Error("Unsupported token or token ID in vocabulary.");
-      }
-      return [id, token];
-    })
-    .sort((a, b) => a[0] - b[0]);
+  const added = Array.isArray(source.added_tokens) ? source.added_tokens : [];
+  const vocabByToken = new Map(Object.entries(source.model.vocab));
+  const idToToken = new Map();
+  for (const [token, id] of vocabByToken) {
+    if (!Number.isSafeInteger(id) || id < 0 || token.includes("\t") ||
+        token.includes("\n") || token.includes("\r")) {
+      throw new Error("Unsupported token or token ID in vocabulary.");
+    }
+    if (idToToken.has(id) && idToToken.get(id) !== token) {
+      throw new Error("Duplicate token ID in vocabulary.");
+    }
+    idToToken.set(id, token);
+  }
 
+  const addedLines = [];
+  for (const item of added) {
+    if (!item || typeof item.content !== "string" ||
+        !Number.isSafeInteger(item.id) || item.id < 0 ||
+        item.content.includes("\t") || item.content.includes("\n") ||
+        item.content.includes("\r")) {
+      throw new Error("Unsupported added-token entry.");
+    }
+    const existingTokenId = vocabByToken.get(item.content);
+    const existingIdToken = idToToken.get(item.id);
+    if (existingTokenId !== undefined && existingTokenId !== item.id) {
+      throw new Error("Added token conflicts with an existing vocabulary token.");
+    }
+    if (existingIdToken !== undefined && existingIdToken !== item.content) {
+      throw new Error("Added token ID conflicts with an existing vocabulary entry.");
+    }
+    vocabByToken.set(item.content, item.id);
+    idToToken.set(item.id, item.content);
+    addedLines.push(item.id + "\t" + item.content);
+  }
+
+  const vocab = Array.from(vocabByToken, ([token, id]) => [id, token])
+    .sort((a, b) => a[0] - b[0]);
   const seenIds = new Set();
   for (const [id] of vocab) {
-    if (seenIds.has(id)) throw new Error("Duplicate token ID in vocabulary.");
+    if (seenIds.has(id)) throw new Error("Duplicate token ID in combined vocabulary.");
     seenIds.add(id);
   }
 
@@ -58,7 +85,7 @@ function main() {
     }
     if (left.includes("\t") || right.includes("\t") ||
         left.includes("\n") || right.includes("\n") ||
-        right.includes("\r")) {
+        left.includes("\r") || right.includes("\r")) {
       throw new Error("Merge token contains an unsupported control delimiter.");
     }
     return left + "\t" + right;
@@ -69,7 +96,8 @@ function main() {
   fs.writeFileSync(path.join(outputDir, "merges.tsv"),
     "# exported from Hugging Face tokenizer.json\n" + mergeLines.join("\n") + "\n");
 
-  const added = Array.isArray(source.added_tokens) ? source.added_tokens : [];
+  fs.writeFileSync(path.join(outputDir, "added_tokens.tsv"),
+    "# added token ID<TAB>literal content\n" + addedLines.join("\n") + "\n");
   fs.writeFileSync(path.join(outputDir, "added_tokens.json"),
     JSON.stringify(added, null, 2) + "\n");
   console.log("Exported " + vocab.length + " vocabulary entries, " +
