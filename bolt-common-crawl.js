@@ -22,6 +22,30 @@ async function fetchWithTimeout(fetchImpl, url, options = {}) {
   return response;
 }
 
+function decodeChunkedBody(input) {
+  const chunks = [];
+  let cursor = 0;
+  while (cursor < input.length) {
+    const lineEnd = input.indexOf(Buffer.from('\\r\\n'), cursor);
+    if (lineEnd < 0) throw new Error('Invalid chunked archive payload.');
+    const sizeText = input.subarray(cursor, lineEnd).toString('ascii').split(';', 1)[0].trim();
+    if (!/^[0-9a-f]+$/i.test(sizeText)) throw new Error('Invalid chunk size in archive payload.');
+    const size = Number.parseInt(sizeText, 16);
+    cursor = lineEnd + 2;
+    if (size === 0) return Buffer.concat(chunks);
+    if (!Number.isSafeInteger(size) || size < 0 || cursor + size + 2 > input.length) {
+      throw new Error('Truncated chunk in archive payload.');
+    }
+    chunks.push(input.subarray(cursor, cursor + size));
+    cursor += size;
+    if (input[cursor] !== 13 || input[cursor + 1] !== 10) {
+      throw new Error('Invalid chunk terminator in archive payload.');
+    }
+    cursor += 2;
+  }
+  throw new Error('Chunked archive payload has no terminating chunk.');
+}
+
 function parseWarcResponse(buffer, expectedUrl) {
   const text = buffer.toString('latin1');
   const warcEnd = text.indexOf('\r\n\r\n');
@@ -52,8 +76,13 @@ function parseWarcResponse(buffer, expectedUrl) {
   if (!/text\/html|application\/xhtml\+xml/i.test(contentType)) {
     throw new Error('Archived record is not HTML.');
   }
-  let body = buffer.subarray(httpStart + (httpEnd - httpStart) + 4);
-  while (body.length && body[body.length - 1] === 10) body = body.subarray(0, body.length - 1);
+  let body = buffer.subarray(httpEnd + 4);
+  while (body.length && (body[body.length - 1] === 10 || body[body.length - 1] === 13)) {
+    body = body.subarray(0, body.length - 1);
+  }
+  if ((headers.get('transfer-encoding') || '').toLowerCase().includes('chunked')) {
+    body = decodeChunkedBody(body);
+  }
   const encoding = (headers.get('content-encoding') || '').toLowerCase();
   if (encoding === 'gzip') body = zlib.gunzipSync(body, { maxOutputLength: MAX_DECOMPRESSED_BYTES });
   else if (encoding && encoding !== 'identity') throw new Error('Unsupported archived content encoding.');
@@ -180,4 +209,4 @@ class CommonCrawlImporter {
   }
 }
 
-module.exports = { CommonCrawlImporter, parseWarcResponse };
+module.exports = { CommonCrawlImporter, decodeChunkedBody, parseWarcResponse };
