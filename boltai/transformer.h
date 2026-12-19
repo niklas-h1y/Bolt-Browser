@@ -20,19 +20,25 @@ typedef struct bolt_transformer_config {
     float rope_theta;
 } bolt_transformer_config;
 
-/* All projection matrices are row-major [input_dimension][output_dimension]. */
+typedef enum bolt_transformer_weight_type {
+    BOLT_TRANSFORMER_WEIGHT_F32 = 0,
+    BOLT_TRANSFORMER_WEIGHT_BF16 = 1
+} bolt_transformer_weight_type;
+
+/* F32 matrices use [input][output]; BF16 matrices use HF [output][input]. */
 typedef struct bolt_transformer_weights {
-    const float *input_norm;
-    const float *query;
-    const float *key;
-    const float *value;
-    const float *query_norm;
-    const float *key_norm;
-    const float *attention_output;
-    const float *post_attention_norm;
-    const float *mlp_gate;
-    const float *mlp_up;
-    const float *mlp_down;
+    const void *input_norm;
+    const void *query;
+    const void *key;
+    const void *value;
+    const void *query_norm;
+    const void *key_norm;
+    const void *attention_output;
+    const void *post_attention_norm;
+    const void *mlp_gate;
+    const void *mlp_up;
+    const void *mlp_down;
+    bolt_transformer_weight_type type;
 } bolt_transformer_weights;
 
 typedef struct bolt_transformer_workspace {
