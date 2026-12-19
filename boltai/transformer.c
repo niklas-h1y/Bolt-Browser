@@ -25,7 +25,8 @@ static int valid_config(const bolt_transformer_config *c,
                         size_t *score_capacity) {
     if (!c || !c->hidden_size || !c->intermediate_size ||
         !c->query_head_count || !c->kv_head_count ||
-        !c->head_dimension || c->query_head_count % c->kv_head_count ||
+        !c->head_dimension || !c->context_capacity ||
+        c->query_head_count % c->kv_head_count ||
         !(c->rms_norm_epsilon > 0.0f) || !isfinite(c->rms_norm_epsilon) ||
         !(c->rope_theta > 0.0f) || !isfinite(c->rope_theta) ||
         (c->head_dimension & 1u)) return 0;
@@ -36,7 +37,7 @@ static int valid_config(const bolt_transformer_config *c,
            checked_product(c->kv_head_count, c->head_dimension, kv_size) &&
            checked_product(c->query_head_count, 1, &q_heads) &&
            checked_product(c->kv_head_count, 1, &kv_heads) &&
-           checked_product(q_heads, 1, score_capacity) &&
+           checked_product(q_heads, c->context_capacity, score_capacity) &&
            kv_heads != 0;
 }
 
@@ -58,9 +59,8 @@ void bolt_transformer_workspace_free(bolt_transformer_workspace *w) {
 int bolt_transformer_workspace_init(bolt_transformer_workspace *w,
                                     const bolt_transformer_config *c) {
     if (!w) return 0;
-    size_t q_size, kv_size, scores, score_elements;
-    if (!valid_config(c, &q_size, &kv_size, &scores) ||
-        !checked_product(scores, 1, &score_elements)) return 0;
+    size_t q_size, kv_size, score_elements;
+    if (!valid_config(c, &q_size, &kv_size, &score_elements)) return 0;
 
     /* The workspace must be fresh or previously freed. */
     memset(w, 0, sizeof(*w));
@@ -86,6 +86,7 @@ int bolt_transformer_workspace_init(bolt_transformer_workspace *w,
     w->query_size = q_size;
     w->kv_size = kv_size;
     w->score_capacity = score_elements;
+    w->context_capacity = c->context_capacity;
     return 1;
 }
 
@@ -95,9 +96,9 @@ int bolt_transformer_block_f32(const bolt_transformer_config *c,
                                const float *input, float *output,
                                size_t position,
                                bolt_transformer_workspace *s) {
-    size_t q_size, kv_size, score_heads, q_matrix, kv_matrix;
+    size_t q_size, kv_size, score_elements, q_matrix, kv_matrix;
     size_t output_matrix, mlp_matrix;
-    if (!valid_config(c, &q_size, &kv_size, &score_heads) ||
+    if (!valid_config(c, &q_size, &kv_size, &score_elements) ||
         !checked_product(c->hidden_size, q_size, &q_matrix) ||
         !checked_product(c->hidden_size, kv_size, &kv_matrix) ||
         !checked_product(q_size, c->hidden_size, &output_matrix) ||
@@ -115,7 +116,10 @@ int bolt_transformer_block_f32(const bolt_transformer_config *c,
         s->hidden_size != c->hidden_size ||
         s->intermediate_size != c->intermediate_size ||
         s->query_size != q_size || s->kv_size != kv_size ||
-        s->score_capacity < score_heads * (cache->length + 1) ||
+        cache->capacity > c->context_capacity ||
+        cache->length >= c->context_capacity ||
+        s->context_capacity != c->context_capacity ||
+        s->score_capacity < score_elements ||
         !finite_array(input, c->hidden_size)) return 0;
 
     const size_t head_dim = c->head_dimension;
