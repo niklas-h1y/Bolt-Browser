@@ -1017,7 +1017,7 @@ ipcMain.handle('backup:import', async event => {
   if (backup?.format !== 'bolt-browser-backup' || backup.version !== 1) throw new Error('This is not a supported Bolt Browser backup.');
   const incomingUi = backup.uiSettings && typeof backup.uiSettings === 'object' ? backup.uiSettings : {};
   const themes = ['bolt-dark','midnight-neon','oled-black','clean-light'];
-  const engines = ['bolt','google','duckduckgo','bing'];
+  const engines = ['bolt'];
   const backgrounds = ['default','aurora','ocean','sunset','forest'];
   uiSettings = {
     ...uiSettings,
@@ -1106,7 +1106,7 @@ ipcMain.handle('settings:set-ui', (event, next) => {
   const themes = ['bolt-dark','midnight-neon','oled-black','clean-light'];
   const theme = themes.includes(next.theme) ? next.theme : uiSettings.theme;
   const accent = /^#[0-9a-f]{6}$/i.test(String(next.accent || '')) ? String(next.accent).toLowerCase() : uiSettings.accent;
-  const engines = ['google','duckduckgo','bing'];
+  const engines = ['bolt'];
   const searchEngine = engines.includes(next.searchEngine) ? next.searchEngine : uiSettings.searchEngine;
   const backgrounds = ['default','aurora','ocean','sunset','forest'];
   const newTabBackground = backgrounds.includes(next.newTabBackground) ? next.newTabBackground : uiSettings.newTabBackground;
