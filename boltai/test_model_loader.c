@@ -50,15 +50,25 @@ static void write_safetensors(void) {
         for (size_t d = 0; d < tensors[i].rank; ++d)
             elements *= tensors[i].shape[d];
         uint64_t bytes = elements * 2;
-        int n = snprintf(header + used, sizeof(header) - used,
-            "%s\"%s\":{\"dtype\":\"BF16\",\"shape\":[%llu%s%llu],"
-            "\"data_offsets\":[%llu,%llu]}",
-            i ? "," : "", tensors[i].name,
-            (unsigned long long)tensors[i].shape[0],
-            tensors[i].rank == 2 ? "," : "",
-            (unsigned long long)(tensors[i].rank == 2 ? tensors[i].shape[1] : 0),
-            (unsigned long long)offset,
-            (unsigned long long)(offset + bytes));
+        int n;
+        if (tensors[i].rank == 1) {
+            n = snprintf(header + used, sizeof(header) - used,
+                "%s\"%s\":{\"dtype\":\"BF16\",\"shape\":[%llu],"
+                "\"data_offsets\":[%llu,%llu]}",
+                i ? "," : "", tensors[i].name,
+                (unsigned long long)tensors[i].shape[0],
+                (unsigned long long)offset,
+                (unsigned long long)(offset + bytes));
+        } else {
+            n = snprintf(header + used, sizeof(header) - used,
+                "%s\"%s\":{\"dtype\":\"BF16\",\"shape\":[%llu,%llu],"
+                "\"data_offsets\":[%llu,%llu]}",
+                i ? "," : "", tensors[i].name,
+                (unsigned long long)tensors[i].shape[0],
+                (unsigned long long)tensors[i].shape[1],
+                (unsigned long long)offset,
+                (unsigned long long)(offset + bytes));
+        }
         assert(n > 0 && (size_t)n < sizeof(header) - used);
         used += (size_t)n;
         offset += bytes;
