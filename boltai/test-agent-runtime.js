@@ -89,7 +89,12 @@ test('agent pauses for tools, executes them, then resumes the model', async () =
   };
   const registry = new ToolRegistry().register(addTool, ({ a, b }) => a + b);
   const runtime = new AgentRuntime({ model, registry });
-  const result = await runtime.run({ messages: [{ role: 'user', content: 'What is 7 + 8?' }] });
+  let visible = '';
+  const result = await runtime.run({
+    messages: [{ role: 'user', content: 'What is 7 + 8?' }],
+    onDelta: chunk => { visible += chunk; }
+  });
+  assert.equal(visible, 'The answer is 15.');
   assert.equal(result.text, 'The answer is 15.');
   assert.equal(result.toolRounds, 1);
   assert.equal(prompts.length, 2);

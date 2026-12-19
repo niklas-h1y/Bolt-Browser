@@ -55,7 +55,9 @@ function createVisibleStreamer(onDelta) {
 async function collectGeneration(model, prompt, options, onDelta) {
   const generated = await model.generate(prompt, options);
   if (typeof generated === 'string') {
-    if (typeof onDelta === 'function') onDelta(generated);
+    const streamer = createVisibleStreamer(onDelta);
+    streamer.consume(generated);
+    streamer.finish();
     return generated;
   }
   if (!generated || typeof generated[Symbol.asyncIterator] !== 'function') {
