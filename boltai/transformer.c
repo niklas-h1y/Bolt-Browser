@@ -137,13 +137,13 @@ int bolt_transformer_block_f32(const bolt_transformer_config *c,
         float *q = s->query + h * head_dim;
         bolt_rmsnorm_f32(q, q, w->query_norm, head_dim,
                          c->rms_norm_epsilon);
-        bolt_rope_f32(q, head_dim, position, c->rope_theta);
+        bolt_rope_split_half_f32(q, head_dim, position, c->rope_theta);
     }
     for (size_t h = 0; h < c->kv_head_count; ++h) {
         float *k = s->key + h * head_dim;
         bolt_rmsnorm_f32(k, k, w->key_norm, head_dim,
                          c->rms_norm_epsilon);
-        bolt_rope_f32(k, head_dim, position, c->rope_theta);
+        bolt_rope_split_half_f32(k, head_dim, position, c->rope_theta);
     }
 
     if (!finite_array(s->query, q_size) ||
