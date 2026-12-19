@@ -55,3 +55,18 @@ jobs:
         run: |
           make clean
           make test
+
+  agent-tests:
+    name: BoltAI agent runtime tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run agent runtime tests
+        run: node --test boltai/test-agent-runtime.js
