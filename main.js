@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const { pathToFileURL, fileURLToPath } = require('node:url');
 const crypto = require('node:crypto');
 const os = require('node:os');
+const { searchWeb } = require('./bolt-search');
 const extractZip = require('extract-zip');
 const { configurePermissions, DEFAULTS: DEFAULT_PERMISSION_SETTINGS } = require('./permissions');
 const { ElectronChromeExtensions } = require('electron-chrome-extensions');
@@ -430,7 +431,7 @@ function internalPageForUrl(value) {
   const page = match[1].toLowerCase();
   if (page === 'extensions') return 'extensions';
   if (page === 'newtab') return 'newtab';
-  if (['history', 'privacy', 'help', 'quit'].includes(page)) return page;
+  if (['history', 'privacy', 'help', 'quit', 'search'].includes(page)) return page;
   return 'unsupported';
 }
 function isExtensionsUrl(value) { return internalPageForUrl(value) === 'extensions'; }
@@ -451,11 +452,12 @@ function navigateTo(input) {
   const internalPage = internalPageForUrl(value);
   if (internalPage === 'extensions') return 'bolt://extensions';
   if (internalPage === 'newtab') return 'bolt://newtab';
+  if (internalPage === 'search') return value;
   if (internalPage && internalPage !== 'unsupported') return 'bolt://' + internalPage;
   if (internalPage === 'unsupported') return '';
   if (/^(https?:|file:|about:)/i.test(value)) return value;
   if (/^[\w-]+(\.[\w-]+)+(:\d+)?(\/.*)?$/.test(value) || /^localhost(:\d+)?/.test(value)) return 'https://' + value;
-  return 'https://www.google.com/search?q=' + encodeURIComponent(value);
+  return 'bolt://search?q=' + encodeURIComponent(value);
 }
 function createTab(url = 'bolt://newtab', options = {}) {
   const id = nextTabId++;
@@ -792,12 +794,22 @@ function isAppUiSender(event) {
     const isManagedTab = [...tabs.values()].some(item =>
       item.view.webContents === event.sender && !item.view.webContents.isDestroyed()
     );
+    if (senderUrl.protocol === 'bolt:' && senderUrl.hostname === 'search' &&
+        senderUrl.pathname === '/' && !senderUrl.hash) return Boolean(isManagedTab);
     return Boolean(isBrowserUi || isManagedTab);
   } catch (_) { return false; }
 }
 function isExtensionsManagerSender(event) {
   return isAppUiSender(event);
 }
+
+
+ipcMain.handle('search:query', async (event, query) => {
+  if (!isAppUiSender(event)) throw new Error('Bolt Search access denied.');
+  if (typeof query !== 'string' || !query.trim() || query.length > 400)
+    throw new Error('Enter a search query of up to 400 characters.');
+  return searchWeb(query, (url, options) => net.fetch(url, options));
+});
 
 ipcMain.handle('history:list', event => {
   if (!isAppUiSender(event)) throw new Error('Browser UI access denied.');
@@ -1369,7 +1381,7 @@ app.whenReady().then(async () => {
   protocol.handle('bolt', request => {
     const host = new URL(request.url).hostname;
     if (host === 'quit') { app.quit(); return new Response('Bolt Browser is closing.', { status: 200 }); }
-    const file = host === 'newtab' ? 'newtab.html' : host === 'extensions' ? 'extensions.html' : ['history', 'privacy', 'help'].includes(host) ? 'internal.html' : null;
+    const file = host === 'newtab' ? 'newtab.html' : host === 'search' ? 'search.html' : host === 'extensions' ? 'extensions.html' : ['history', 'privacy', 'help'].includes(host) ? 'internal.html' : null;
     if (!file) return new Response('Unknown Bolt internal page', { status: 404 });
     const target = pathToFileURL(path.join(__dirname, file)).toString() + (file === 'internal.html' ? '?page=' + encodeURIComponent(host) : '');
     return net.fetch(target);

@@ -1,4 +1,10 @@
 const { contextBridge, ipcRenderer } = require('electron');
+if (window.location.protocol === 'bolt:' && window.location.hostname === 'search') {
+  contextBridge.exposeInMainWorld('boltSearch', {
+    search: query => invoke('search:query', query)
+  });
+}
+
 if (window.location.protocol === 'file:' && window.location.pathname.endsWith('/index.html')) {
   const { injectBrowserAction } = require('electron-chrome-extensions/browser-action');
   injectBrowserAction();

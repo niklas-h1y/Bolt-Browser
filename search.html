@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bolt Search</title>
+<style>
+:root{color-scheme:dark;--bg:#111210;--surface:#191b18;--surface2:#222520;--line:#30342d;--text:#f2f4ed;--muted:#92988c;--accent:#b8f36b;--accent-ink:#17200d}
+:root[data-theme="midnight-neon"]{--bg:#090b18;--surface:#11152a;--surface2:#1a2040;--line:#2b3562;--text:#edf3ff;--muted:#98a6ca;--accent:#8bd5ff;--accent-ink:#10202a}
+:root[data-theme="oled-black"]{--bg:#000;--surface:#080808;--surface2:#141414;--line:#292929;--text:#f5f5f5;--muted:#a0a0a0}
+:root[data-theme="clean-light"]{color-scheme:light;--bg:#f6f7f3;--surface:#fff;--surface2:#edf0e8;--line:#dfe3d8;--text:#20251d;--muted:#747c6c;--accent-ink:#17200d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,ui-sans-serif,system-ui,sans-serif;min-height:100vh}
+header{height:62px;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 28px;gap:12px;background:var(--surface)}
+.brand{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:800;letter-spacing:-.4px}.mark{width:26px;height:26px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);border-radius:8px}
+.label{font-size:10px;letter-spacing:1.6px;color:var(--muted);font-weight:750}
+main{width:min(780px,calc(100% - 36px));margin:46px auto 70px}
+.searchbox{display:flex;align-items:center;gap:10px;background:var(--surface2);border:1px solid var(--line);border-radius:13px;padding:7px 8px 7px 16px}
+.searchbox:focus-within{border-color:var(--accent)}input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit;padding:9px 0}
+button{border:0;cursor:pointer;font:inherit}.submit{background:var(--accent);color:var(--accent-ink);font-weight:800;border-radius:9px;padding:10px 17px}
+.meta{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 15px;color:var(--muted);font-size:12px}.meta strong{color:var(--text);font-size:13px}
+.results{display:grid;gap:8px}.result{padding:16px 17px;border:1px solid var(--line);background:var(--surface);border-radius:12px;transition:border-color .15s,transform .15s}.result:hover{border-color:var(--accent);transform:translateY(-1px)}
+.result a{color:var(--text);text-decoration:none}.result a:hover .title{color:var(--accent)}.url{font-size:11px;color:var(--muted);overflow-wrap:anywhere;margin-bottom:7px}.title{font-size:17px;font-weight:700;letter-spacing:-.2px;line-height:1.35}.snippet{margin-top:7px;color:var(--muted);font-size:13px;line-height:1.55}
+.state{padding:48px 20px;text-align:center;border:1px dashed var(--line);border-radius:13px;color:var(--muted);line-height:1.6}.spinner{width:20px;height:20px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;display:inline-block;animation:spin .8s linear infinite;vertical-align:middle;margin-right:8px}@keyframes spin{to{transform:rotate(360deg)}}
+footer{padding:0 28px 25px;color:var(--muted);font-size:11px;letter-spacing:.5px}
+@media(max-width:600px){header{padding:0 15px}main{margin-top:28px;width:calc(100% - 26px)}.label{display:none}.title{font-size:15px}}
+</style></head>
+<body>
+<header><div class="brand"><span class="mark">ϟ</span> Bolt Search</div><span class="label">THE WEB, WITHOUT THE NOISE</span></header>
+<main>
+<form class="searchbox" id="searchForm"><span aria-hidden="true" style="color:var(--accent);font-size:18px">⌕</span><input id="query" type="search" placeholder="Search the web…" autocomplete="off" spellcheck="false" aria-label="Search the web"><button class="submit" type="submit">Search ↗</button></form>
+<div class="meta"><strong id="heading">Search the web</strong><span id="count"></span></div>
+<section class="results" id="results" aria-live="polite"><div class="state">Search the web with Bolt Search.</div></section>
+</main><footer>ϟ &nbsp; BOLT SEARCH · LIVE WEB RESULTS</footer>
+<script>
+const $=s=>document.querySelector(s);
+const params=new URLSearchParams(location.search);
+const query=params.get('q')||'';
+$('#query').value=query;
+function applyTheme(saved){const theme=saved?.theme||'bolt-dark';document.documentElement.dataset.theme=theme;if(saved?.accent){document.documentElement.style.setProperty('--accent',saved.accent);document.documentElement.style.setProperty('--accent-ink',saved.accent==='#8bd5ff'?'#10202a':saved.accent==='#d3a6ff'?'#241331':saved.accent==='#ffb58a'?'#2a170d':'#17200d')}}
+function renderState(message){$('#results').replaceChildren();const state=document.createElement('div');state.className='state';state.textContent=message;$('#results').append(state)}
+function renderResults(items){$('#results').replaceChildren();if(!items.length){renderState('No results found. Try a different search.');$('#count').textContent='0 results';return}$('#count').textContent=items.length+' results';for(const item of items){const card=document.createElement('article');card.className='result';const link=document.createElement('a');link.href=item.url;link.rel='noopener';const domain=document.createElement('div');domain.className='url';try{domain.textContent=new URL(item.url).hostname}catch{domain.textContent=item.url}const title=document.createElement('div');title.className='title';title.textContent=item.title;const snippet=document.createElement('div');snippet.className='snippet';snippet.textContent=item.snippet||'Open this result to view the page.';link.append(domain,title);card.append(link,snippet);$('#results').append(card)}}
+async function runSearch(value){const q=String(value||'').trim();if(!q)return;$('#query').value=q;$('#heading').textContent='Results for “'+q+'”';$('#count').textContent='';renderState('');const loading=document.createElement('div');loading.className='state';const spinner=document.createElement('span');spinner.className='spinner';loading.append(spinner,document.createTextNode('Searching the web…'));$('#results').replaceChildren(loading);try{const results=await window.boltSearch.search(q);renderResults(results)}catch(error){renderState('Bolt Search could not load results. '+(error?.message||'Please try again.'));}}
+$('#searchForm').addEventListener('submit',event=>{event.preventDefault();const q=$('#query').value.trim();if(q)location.href='bolt://search?q='+encodeURIComponent(q)});
+applyTheme({});
+if(query)runSearch(query);else $('#query').focus();
+</script></body></html>
