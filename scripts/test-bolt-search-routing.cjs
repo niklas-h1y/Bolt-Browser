@@ -88,5 +88,5 @@ test('branded Bolt Search display URLs navigate back to the internal search page
   assert.match(main, /branded\.searchParams\.get\('q'\)/);
   assert.match(main, /return 'bolt:\/\/search\?q=' \+ encodeURIComponent\(query\)/);
   assert.match(main, /parsed\.protocol === 'bolt:' && parsed\.hostname === 'search'/);
-  assert.match(main, /return 'https:\/\/bolt\.browser\.com\/?q=' \+ encodeURIComponent\(query\)/);
+  assert.match(main, /return 'https:\/\/bolt\.browser\.com\/\?q=' \+ encodeURIComponent\(query\)/);
 });
