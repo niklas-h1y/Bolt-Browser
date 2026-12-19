@@ -20,10 +20,11 @@ Set `BOLT_SEARCH_API_URL` to the public HTTPS base URL of this service when laun
 
 - `GET /health` — service status and indexed page count.
 - `GET /search?q=...` — search Bolt's own index. Returns `engine: "Bolt"` and ranked results.
-- `POST /crawl` — enqueue a bounded crawl run. Requires `Authorization: Bearer <BOLT_SEARCH_ADMIN_TOKEN>` and JSON such as `{"seeds":["https://example.com/"]}`.
+- `POST /crawl` — crawl supplied live-web seed URLs. Requires `Authorization: Bearer <BOLT_SEARCH_ADMIN_TOKEN>` and JSON such as `{"seeds":["https://example.com/"]}`.
+- `POST /import/commoncrawl` — import archived HTML captures from the latest Common Crawl collection into Bolt's own index. Requires the same admin bearer token. Example: `{"patterns":["*.wikipedia.org/*","developer.mozilla.org/*"],"limit":25}`. Each pattern is capped at 100 captures; up to 10 patterns are accepted per import. The importer retrieves CDX records and uses byte-range requests to fetch only the corresponding WARC records.
 
 The crawler is intentionally conservative: it honors robots.txt allow/disallow rules, skips pages marked noindex, follows same-origin links only, limits crawl depth and page count, applies per-origin delays, caps HTML response size, rejects non-HTTP(S) URLs and private-network DNS answers, and blocks cross-origin redirects.
 
 ## Current scope
 
-This is the first independent Bolt Search backend milestone, not a Google-scale index. The current crawler follows same-origin links from supplied seed URLs; it does not yet ingest the full web, parse sitemaps, schedule continuous recrawls, or provide distributed indexing. A public Bolt Search deployment and a configured browser API endpoint are required before desktop searches can use a shared global index.
+This is an independent Bolt Search backend, not a Google-scale index. The Common Crawl importer bootstraps Bolt's index from archived HTML captures; it does not mirror the entire Common Crawl corpus. Imports are bounded and manually started through the authenticated endpoint. The live crawler can then follow same-origin links from supplied seed URLs. Continuous recrawls, distributed indexing and large-scale bulk ingestion remain future work. A public Bolt Search deployment and a configured browser API endpoint are required before desktop searches can use a shared global index.
