@@ -27,6 +27,7 @@ on:
       - "app/**"
       - "extensions/**"
       - "scripts/smoke-launch.cjs"
+      - "scripts/bolt-search.test.cjs"
   release:
     types: [published]
   workflow_dispatch:
@@ -68,6 +69,9 @@ jobs:
           node --check preload.js
           node --check preload.bundle.js
           node --check permissions.js
+
+      - name: Test Bolt Search parser
+        run: npm run test:search
 
       - name: Launch Electron runtime smoke test
         run: xvfb-run -a node scripts/smoke-launch.cjs
