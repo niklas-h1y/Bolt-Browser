@@ -48,7 +48,7 @@ against the downloaded tokenizer assets.
 
 ## Validation boundary
 
-The tiny testdata files are synthetic fixtures only. They are not official
+The Node test suite also exercises added-token export and rejects vocabulary ID collisions. The tiny testdata files are synthetic fixtures only. They are not official
 Qwen3 model assets. Full compatibility requires token-for-token comparison
 against the official tokenizer for contractions, punctuation, whitespace,
 trailing spaces, Unicode letters and numbers, combining characters, emoji,
