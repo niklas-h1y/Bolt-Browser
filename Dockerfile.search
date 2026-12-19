@@ -4,7 +4,7 @@ ENV NODE_ENV=production
 ENV BOLT_SEARCH_DATA=/data/bolt-search-index.json
 WORKDIR /app
 
-COPY --chown=node:node bolt-search-server.js bolt-search-index.js bolt-search-crawler.js bolt-web-crawler.js ./
+COPY --chown=node:node bolt-search-server.js bolt-search-index.js bolt-search-crawler.js bolt-web-crawler.js bolt-common-crawl.js ./
 RUN mkdir -p /data && chown node:node /data
 
 USER node
