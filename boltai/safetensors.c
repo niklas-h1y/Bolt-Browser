@@ -8,6 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/types.h>
+#if defined(_WIN32)
+#include <windows.h>
+#include <io.h>
+#else
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 
 typedef struct safe_impl {
     FILE *stream;
@@ -15,6 +22,12 @@ typedef struct safe_impl {
     size_t tensor_count;
     uint64_t data_start;
     uint64_t data_length;
+    uint64_t file_size;
+    void *mapping;
+    size_t mapping_size;
+#if defined(_WIN32)
+    void *mapping_handle;
+#endif
 } safe_impl;
 
 typedef struct json_parser {
@@ -239,6 +252,38 @@ static uint64_t file_length(FILE *file) {
 #endif
 }
 
+
+static int map_shard(safe_impl *impl) {
+    if (impl->mapping) return 1;
+    if (impl->file_size == 0 || impl->file_size > SIZE_MAX) return 0;
+#if defined(_WIN32)
+    intptr_t native_handle = _get_osfhandle(_fileno(impl->stream));
+    if (native_handle == -1) return 0;
+    HANDLE mapping = CreateFileMappingA((HANDLE)native_handle, NULL,
+                                        PAGE_READONLY, 0, 0, NULL);
+    if (!mapping) return 0;
+    void *view = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
+    if (!view) { CloseHandle(mapping); return 0; }
+    impl->mapping_handle = (void *)mapping;
+    impl->mapping = view;
+#else
+    void *view = mmap(NULL, (size_t)impl->file_size, PROT_READ, MAP_PRIVATE,
+                      fileno(impl->stream), 0);
+    if (view == MAP_FAILED) return 0;
+    impl->mapping = view;
+#endif
+    impl->mapping_size = (size_t)impl->file_size;
+    return 1;
+}
+
+static int owns_tensor(const safe_impl *impl,
+                       const bolt_safetensors_tensor *tensor) {
+    if (!impl || !tensor) return 0;
+    for (size_t i = 0; i < impl->tensor_count; ++i)
+        if (&impl->tensors[i] == tensor) return 1;
+    return 0;
+}
+
 static int compare_offset(const void *a, const void *b) {
     const bolt_safetensors_tensor *x = (const bolt_safetensors_tensor *)a;
     const bolt_safetensors_tensor *y = (const bolt_safetensors_tensor *)b;
@@ -248,6 +293,12 @@ static int compare_offset(const void *a, const void *b) {
 
 static void destroy_impl(safe_impl *impl) {
     if (!impl) return;
+#if defined(_WIN32)
+    if (impl->mapping) UnmapViewOfFile(impl->mapping);
+    if (impl->mapping_handle) CloseHandle((HANDLE)impl->mapping_handle);
+#else
+    if (impl->mapping) munmap(impl->mapping, impl->mapping_size);
+#endif
     if (impl->stream) fclose(impl->stream);
     for (size_t i = 0; i < impl->tensor_count; ++i) free(impl->tensors[i].name);
     free(impl->tensors);
@@ -277,6 +328,7 @@ int bolt_safetensors_open(bolt_safetensors *file, const char *path) {
     impl->stream = stream;
     impl->data_start = 8 + header_size;
     impl->data_length = total - impl->data_start;
+    impl->file_size = total;
 
     json_parser p = {header, header + header_size};
     skip_ws(&p);
@@ -365,6 +417,20 @@ const bolt_safetensors_tensor *bolt_safetensors_find(
     for (size_t i = 0; i < impl->tensor_count; ++i)
         if (strcmp(impl->tensors[i].name, name) == 0) return &impl->tensors[i];
     return NULL;
+}
+
+
+const void *bolt_safetensors_tensor_data(bolt_safetensors *file,
+                                         const bolt_safetensors_tensor *tensor) {
+    safe_impl *impl = file ? (safe_impl *)file->implementation : NULL;
+    if (!impl || !owns_tensor(impl, tensor) ||
+        tensor->data_offset > impl->data_length ||
+        tensor->byte_length > impl->data_length - tensor->data_offset ||
+        !map_shard(impl)) return NULL;
+    uint64_t offset = impl->data_start + tensor->data_offset;
+    if (offset > impl->file_size || tensor->byte_length > impl->file_size - offset)
+        return NULL;
+    return (const unsigned char *)impl->mapping + (size_t)offset;
 }
 
 static float half_to_float(uint16_t half) {

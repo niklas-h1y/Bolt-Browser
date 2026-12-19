@@ -28,6 +28,8 @@ int main(void) {
     const bolt_safetensors_tensor *tensor = bolt_safetensors_find(&weights, "weight");
     assert(tensor && tensor->dtype == BOLT_SAFE_DTYPE_BF16);
     assert(tensor->rank == 1 && tensor->shape[0] == 2);
+    const unsigned char *mapped = (const unsigned char *)bolt_safetensors_tensor_data(&weights, tensor);
+    assert(mapped && mapped[0] == 0x80 && mapped[1] == 0x3f);
     float output[2] = {0};
     assert(bolt_safetensors_read_f32(&weights, tensor, output, 2));
     assert(output[0] == 1.0f && output[1] == 2.0f);

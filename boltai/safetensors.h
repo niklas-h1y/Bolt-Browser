@@ -43,6 +43,9 @@ void bolt_safetensors_close(bolt_safetensors *file);
 size_t bolt_safetensors_tensor_count(const bolt_safetensors *file);
 const bolt_safetensors_tensor *bolt_safetensors_find(
     const bolt_safetensors *file, const char *name);
+/* Returns a read-only pointer into the mapped shard, valid until close. */
+const void *bolt_safetensors_tensor_data(bolt_safetensors *file,
+                                         const bolt_safetensors_tensor *tensor);
 
 /* Reads F16, BF16, or F32 tensors and converts them to float32. The output
  * count must equal the tensor's element count. Other dtypes are metadata-only. */
