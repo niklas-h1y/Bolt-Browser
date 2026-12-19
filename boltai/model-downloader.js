@@ -74,7 +74,7 @@ async function downloadFile(fetchImpl, url, destination, metadata, onBytes) {
       throw new Error('Downloaded size mismatch for ' + path.basename(destination) + '.');
     }
     const expectedHash = metadata && metadata.lfs && metadata.lfs.oid;
-    if (expectedHash && hash.digest('hex').toLowerCase() !== String(expectedHash).toLowerCase()) {
+    if (expectedHash && hash.digest('hex').toLowerCase() !== String(expectedHash).replace(/^sha256:/i, '').toLowerCase()) {
       throw new Error('SHA-256 verification failed for ' + path.basename(destination) + '.');
     }
     fs.renameSync(temporary, destination);
