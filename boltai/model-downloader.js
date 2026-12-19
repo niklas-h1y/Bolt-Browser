@@ -3,9 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { spawn } = require('node:child_process');
 const { Readable } = require('node:stream');
 const { pipeline } = require('node:stream/promises');
+const { exportQwenTokenizer } = require('../scripts/export-qwen-tokenizer');
 
 const MODEL_ID = 'Qwen/Qwen3-4B-Instruct-2507';
 const API_ROOT = 'https://huggingface.co/api/models/';
@@ -85,19 +85,6 @@ async function downloadFile(fetchImpl, url, destination, metadata, onBytes) {
   }
 }
 
-function runExporter(exporterPath, tokenizerPath, outputDirectory) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [exporterPath, tokenizerPath, outputDirectory], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true
-    });
-    let stderr = '';
-    child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-8000); });
-    child.once('error', reject);
-    child.once('close', code => code === 0 ? resolve() :
-      reject(new Error(stderr || 'Tokenizer asset export failed.')));
-  });
-}
 
 async function ensureQwen3Model(options = {}) {
   const fetchImpl = options.fetch || globalThis.fetch;
@@ -191,8 +178,7 @@ async function ensureQwen3Model(options = {}) {
   const exported = ['vocab.tsv', 'merges.tsv', 'added_tokens.tsv'];
   if (!exported.every(name => fs.existsSync(safeModelPath(modelDirectory, name)))) {
     report({ status: 'preparing', message: 'Preparing the Qwen3 tokenizer…', percent: 99 });
-    await runExporter(
-      path.join(__dirname, '..', 'scripts', 'export-qwen-tokenizer.js'),
+    exportQwenTokenizer(
       safeModelPath(modelDirectory, 'tokenizer.json'),
       modelDirectory
     );
