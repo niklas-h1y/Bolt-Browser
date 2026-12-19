@@ -113,6 +113,20 @@ async function ensureQwen3Model(options = {}) {
     throw new Error('Hugging Face did not return a valid model revision.');
   }
   const revision = modelInfo.sha;
+  const revisionMarker = safeModelPath(modelDirectory, '.boltai-model-revision');
+  let previousRevision = '';
+  try { previousRevision = fs.readFileSync(revisionMarker, 'utf8').trim(); } catch (_) {}
+  if (previousRevision && previousRevision !== revision) {
+    for (const name of fs.readdirSync(modelDirectory)) {
+      if (name === '.boltai-model-revision' || name === 'model-00001-of-00003.safetensors' ||
+          /^model-\\d{5}-of-\\d{5}\\.safetensors$/.test(name) ||
+          ['config.json', 'generation_config.json', 'model.safetensors.index.json',
+           'tokenizer.json', 'vocab.tsv', 'merges.tsv', 'added_tokens.tsv',
+           'added_tokens.json'].includes(name) || name.endsWith('.partial')) {
+        try { fs.rmSync(path.join(modelDirectory, name), { recursive: true, force: true }); } catch (_) {}
+      }
+    }
+  }
   const tree = await getJson(fetchImpl,
     API_ROOT + MODEL_ID + '/tree/' + revision + '?recursive=true&expand=true');
   if (!Array.isArray(tree)) throw new Error('Hugging Face returned an invalid model file list.');
@@ -177,6 +191,7 @@ async function ensureQwen3Model(options = {}) {
       modelDirectory
     );
   }
+  fs.writeFileSync(revisionMarker, revision + '\\n', 'utf8');
   report({ status: 'ready', message: 'BoltAI model files are ready.', percent: 100 });
   return { modelDirectory, revision, files };
 }
