@@ -1,0 +1,11 @@
+#ifndef BOLTAI_ENGINE_H
+#define BOLTAI_ENGINE_H
+#include <stddef.h>
+void bolt_matmul_f32(const float*,const float*,float*,size_t,size_t,size_t);
+void bolt_rmsnorm_f32(float*,const float*,const float*,size_t,float);
+void bolt_softmax_f32(float*,size_t);
+void bolt_silu_f32(float*,size_t);
+void bolt_rope_f32(float*,size_t,size_t,float);
+void bolt_quantize_q8_0(const float*,signed char*,float*,size_t);
+void bolt_dequantize_q8_0(const signed char*,float,float*,size_t);
+#endif
