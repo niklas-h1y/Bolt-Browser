@@ -17,54 +17,87 @@ permissions:
   contents: write
 
 concurrency:
-  group: publish-latest-downloads
-  cancel-in-progress: true
+  group: publish-latest-downloads-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Publish only artifacts built from current main
-        id: freshness
+      - name: Confirm this is the current main commit and all six builds succeeded
+        id: readiness
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TRIGGER_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          set -euo pipefail
           latest="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
-          if [[ "$latest" == "$TRIGGER_SHA" ]]; then
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            echo "Skipping stale build $TRIGGER_SHA; current main is $latest."
+          if [[ "$latest" != "$TRIGGER_SHA" ]]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping stale build commit $TRIGGER_SHA; current main is $latest."
+            exit 0
           fi
 
-      - name: Download build artifact
-        if: steps.freshness.outputs.publish == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          run-id: ${{ github.event.workflow_run.id }}
-          path: release-assets
+          workflows=(
+            windows.yml
+            macos-dmg.yml
+            macos-pkg.yml
+            linux-deb.yml
+            linux-rpm.yml
+            linux-appimage.yml
+          )
+          run_ids=()
+          for workflow in "${workflows[@]}"; do
+            response="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$TRIGGER_SHA&per_page=30")"
+            run_id="$(jq -r --arg sha "$TRIGGER_SHA" '
+              [.workflow_runs[]
+                | select(.head_sha == $sha and .status == "completed" and .conclusion == "success")]
+              | sort_by(.created_at)
+              | last
+              | .id // empty
+            ' <<< "$response")"
+            if [[ -z "$run_id" ]]; then
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              echo "Not all six platform builds have succeeded for $TRIGGER_SHA."
+              exit 0
+            fi
+            run_ids+=("$run_id")
+          done
+
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "run_ids=${run_ids[*]}" >> "$GITHUB_OUTPUT"
+
+      - name: Download artifacts from all six platform builds
+        if: steps.readiness.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_IDS: ${{ steps.readiness.outputs.run_ids }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          for run_id in $RUN_IDS; do
+            gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --dir "release-assets/$run_id"
+          done
 
       - name: Verify and list installer files
-        if: steps.freshness.outputs.publish == 'true'
+        if: steps.readiness.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
           find release-assets -type f -print
           test -n "$(find release-assets -type f -print -quit)"
 
-      - name: Publish files to rolling public release
-        if: steps.freshness.outputs.publish == 'true'
+      - name: Publish complete platform set to rolling public release
+        if: steps.readiness.outputs.ready == 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           target_commitish: ${{ github.event.workflow_run.head_sha }}
           name: Latest Bolt Browser builds
           body: |
-            Automatically updated when a platform build on main succeeds.
+            Automatically updated when all six platform builds for the current main commit succeed.
             These public assets are provided for convenient downloads.
           prerelease: true
           files: release-assets/**/*
