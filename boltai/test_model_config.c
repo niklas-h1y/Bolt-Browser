@@ -42,11 +42,11 @@ static void test_reject_invalid_configs(void) {
     assert(!bolt_model_config_parse_qwen3("{\"model_type\":\"llama\"}", &config));
     assert(!bolt_model_config_parse_qwen3("{\"model_type\":\"qwen3\"}", &config));
 
-    char bad_heads[sizeof(valid_json) + 32];
+    char bad_heads[sizeof(valid_json)];
     strcpy(bad_heads, valid_json);
     char *heads = strstr(bad_heads, "\"num_key_value_heads\":8");
     assert(heads);
-    memcpy(heads, "\"num_key_value_heads\":0", 24);
+    heads[strlen("\"num_key_value_heads\":")] = '0';
     assert(!bolt_model_config_parse_qwen3(bad_heads, &config));
 }
 
