@@ -142,3 +142,62 @@ int bolt_multihead_attention_f32(const float *query,
     }
     return 1;
 }
+
+int bolt_grouped_query_attention_f32(const float *query,
+                                     const bolt_kv_cache *cache,
+                                     size_t query_head_count,
+                                     float *output, float *scores,
+                                     size_t score_capacity) {
+    if (!query || !cache || !cache->keys || !cache->values ||
+        !output || !scores || cache->length == 0 ||
+        cache->head_count == 0 || cache->head_dimension == 0 ||
+        query_head_count == 0 || cache->length > cache->capacity ||
+        query_head_count % cache->head_count != 0) return 0;
+
+    size_t required_scores, query_elements, kv_head_elements, cache_elements;
+    if (!checked_product(query_head_count, cache->length,
+                         &required_scores) ||
+        !checked_product(query_head_count, cache->head_dimension,
+                         &query_elements) ||
+        !checked_product(cache->head_count, cache->head_dimension,
+                         &kv_head_elements) ||
+        !checked_product(cache->length, kv_head_elements,
+                         &cache_elements) ||
+        score_capacity < required_scores ||
+        !all_finite(query, query_elements) ||
+        !all_finite(cache->keys, cache_elements) ||
+        !all_finite(cache->values, cache_elements)) return 0;
+
+    const size_t queries_per_kv_head = query_head_count / cache->head_count;
+    const float scale = 1.0f / sqrtf((float)cache->head_dimension);
+    for (size_t query_head = 0; query_head < query_head_count; ++query_head) {
+        const size_t kv_head = query_head / queries_per_kv_head;
+        const float *head_query = query + query_head * cache->head_dimension;
+        float *head_scores = scores + query_head * cache->length;
+        float *head_output = output + query_head * cache->head_dimension;
+
+        for (size_t token = 0; token < cache->length; ++token) {
+            const size_t token_offset =
+                token * kv_head_elements + kv_head * cache->head_dimension;
+            const float *key = cache->keys + token_offset;
+            double dot = 0.0;
+            for (size_t d = 0; d < cache->head_dimension; ++d)
+                dot += (double)head_query[d] * (double)key[d];
+            head_scores[token] = (float)dot * scale;
+        }
+
+        bolt_softmax_f32(head_scores, cache->length);
+        for (size_t d = 0; d < cache->head_dimension; ++d)
+            head_output[d] = 0.0f;
+
+        for (size_t token = 0; token < cache->length; ++token) {
+            const size_t token_offset =
+                token * kv_head_elements + kv_head * cache->head_dimension;
+            const float probability = head_scores[token];
+            const float *value = cache->values + token_offset;
+            for (size_t d = 0; d < cache->head_dimension; ++d)
+                head_output[d] += probability * value[d];
+        }
+    }
+    return 1;
+}
