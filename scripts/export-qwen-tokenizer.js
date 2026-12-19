@@ -4,24 +4,12 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-function fail(message) {
-  console.error(message);
-  process.exitCode = 1;
-}
-
-function main() {
-  const input = process.argv[2];
-  const outputDir = process.argv[3] || ".";
-  if (!input) {
-    fail("Usage: node export-qwen-tokenizer.js <tokenizer.json> [output-dir]");
-    return;
-  }
-
+function exportQwenTokenizer(input, outputDir = ".") {
+  if (!input) throw new TypeError("Tokenizer JSON path is required.");
   const source = JSON.parse(fs.readFileSync(input, "utf8"));
   if (!source.model || source.model.type !== "BPE" ||
       !source.model.vocab || !Array.isArray(source.model.merges)) {
-    fail("Expected a Hugging Face tokenizer.json with a BPE model and vocab/merges.");
-    return;
+    throw new Error("Expected a Hugging Face tokenizer.json with a BPE model and vocab/merges.");
   }
 
   fs.mkdirSync(outputDir, { recursive: true });
@@ -95,17 +83,37 @@ function main() {
     vocab.map(([id, token]) => id + "\t" + token).join("\n") + "\n");
   fs.writeFileSync(path.join(outputDir, "merges.tsv"),
     "# exported from Hugging Face tokenizer.json\n" + mergeLines.join("\n") + "\n");
-
   fs.writeFileSync(path.join(outputDir, "added_tokens.tsv"),
     "# added token ID<TAB>literal content\n" + addedLines.join("\n") + "\n");
   fs.writeFileSync(path.join(outputDir, "added_tokens.json"),
     JSON.stringify(added, null, 2) + "\n");
-  console.log("Exported " + vocab.length + " vocabulary entries, " +
-    mergeLines.length + " merge ranks, and " + added.length + " added-token records.");
+
+  const result = {
+    vocabularyCount: vocab.length,
+    mergeCount: mergeLines.length,
+    addedTokenCount: added.length
+  };
+  console.log("Exported " + result.vocabularyCount + " vocabulary entries, " +
+    result.mergeCount + " merge ranks, and " + result.addedTokenCount + " added-token records.");
+  return result;
 }
 
-try {
-  main();
-} catch (error) {
-  fail(error instanceof Error ? error.message : String(error));
+function main() {
+  const input = process.argv[2];
+  const outputDir = process.argv[3] || ".";
+  if (!input) {
+    console.error("Usage: node export-qwen-tokenizer.js <tokenizer.json> [output-dir]");
+    process.exitCode = 1;
+    return;
+  }
+  try {
+    exportQwenTokenizer(input, outputDir);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 1;
+  }
 }
+
+if (require.main === module) main();
+
+module.exports = { exportQwenTokenizer };
