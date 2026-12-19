@@ -101,6 +101,11 @@ jobs:
 
       - name: Check native BoltAI application syntax
         run: |
+          node --check main.js
+          node --check preload.js
+          node --check bolt-search.js
+          node --check bolt-search-server.js
+          node --check bolt-web-crawler.js
           node --check bolt-main.js
           node --check boltai-preload.js
           node --check scripts/build-native-runner.cjs
