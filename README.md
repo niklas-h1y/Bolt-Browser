@@ -2,7 +2,7 @@
 [Download Android APK](https://github.com/niklas-h1y/Bolt-Browser/releases/download/v0.1-debug/Bolt_Browser.apk)
 Bolt Browser has a desktop Electron browser, an Android browser, and a lightweight hosted start page.
 
-- **Desktop:** Electron + Chromium, tabs, downloads, workspaces, Split View, ephemeral tabs, per-site Auto-Shred, reader mode, browsing history, privacy tools and Manifest V3 extension loading. Built-in pages include `bolt://history`, `bolt://privacy`, `bolt://help` and `bolt://quit`.
+- **Desktop:** Electron + Chromium, tabs, downloads, workspaces, Split View, ephemeral tabs, per-site Auto-Shred, reader mode, browsing history, privacy tools, Manifest V3 extension loading, and **Bolt Search**. Search queries from the address bar and new-tab page open a native Bolt-branded results page at `bolt://search`; live results are currently retrieved through DuckDuckGo's HTML search endpoint. Bolt owns the results UI and navigation, while the provider remains replaceable. Built-in pages include `bolt://search`, `bolt://history`, `bolt://privacy`, `bolt://help` and `bolt://quit`.
 - **Android:** native browser chrome powered by Mozilla GeckoView (the Firefox engine), with tabs, isolated private-mode ephemeral tabs, navigation, bookmarks, history and GeckoView WebExtensions.
 - **Hosted start page:** lightweight PWA in `mobile/`.
 
