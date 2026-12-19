@@ -57,9 +57,9 @@ static int weight_rmsnorm(float *out, const float *input, const void *weight,
 static int weight_matmul(const float *input, const void *weight, float *output,
                          size_t rows, size_t columns, size_t inner,
                          bolt_transformer_weight_type type) {
-    size_t input_count, weight_count, output_count;
+    size_t input_count, output_count;
     if (!checked_product(rows, inner, &input_count) ||
-        !checked_product(columns, inner, &weight_count) ||
+        (columns && inner > SIZE_MAX / columns) ||
         !checked_product(rows, columns, &output_count) ||
         !finite_array(input, input_count)) return 0;
     if (type == BOLT_TRANSFORMER_WEIGHT_BF16)
