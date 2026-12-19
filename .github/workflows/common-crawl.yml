@@ -1,0 +1,36 @@
+name: Common Crawl importer
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "bolt-common-crawl.js"
+      - "bolt-search-server.js"
+      - "bolt-search-index.js"
+      - "bolt-search-crawler.js"
+      - "scripts/bolt-common-crawl.test.cjs"
+      - "scripts/bolt-search-server.test.cjs"
+      - "Dockerfile.search"
+      - "compose.search.yml"
+      - "package.json"
+      - ".github/workflows/common-crawl.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test importer and search service image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test Common Crawl importer and search API
+        run: node --test scripts/bolt-common-crawl.test.cjs scripts/bolt-search-server.test.cjs
+      - name: Build search service container
+        run: docker build -f Dockerfile.search -t bolt-search:test .
