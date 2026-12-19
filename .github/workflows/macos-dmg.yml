@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/**"
+      - "bolt-error.html"
+      - "scripts/test-bolt-search-routing.cjs"
       - "main.js"
       - "bolt-main.js"
       - "bolt-search.js"
