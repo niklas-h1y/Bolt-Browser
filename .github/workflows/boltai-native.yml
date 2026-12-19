@@ -7,6 +7,8 @@ on:
       - "boltai/**"
       - "scripts/export-qwen-tokenizer.js"
       - "scripts/test-export-qwen-tokenizer.js"
+      - "boltai-tokenizer.js"
+      - "scripts/test-qwen3-tokenizer.js"
       - ".github/workflows/boltai-native.yml"
   pull_request:
     paths:
@@ -73,4 +75,4 @@ jobs:
           node-version: 22
 
       - name: Run agent runtime tests
-        run: node --test boltai/test-agent-runtime.js scripts/test-export-qwen-tokenizer.js
+        run: node --test boltai/test-agent-runtime.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js

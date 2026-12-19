@@ -15,7 +15,7 @@
   "devDependencies":{"@capacitor/cli":"^7.4.3","electron":"^35.0.0","electron-builder":"^26.0.12","esbuild":"^0.24.2"},
   "build":{
     "appId":"com.bolt.browser","productName":"Bolt Browser",
-    "files":["main.js","bolt-main.js","bolt-search.js","boltai-preload.js","boltai/**/*","preload.js","index.html","newtab.html","search.html","extensions.html","internal.html","crash.html","split-divider.html","split-divider-preload.js","icon.svg","icon-192.png","extensions/**/*","permissions.js","preload.bundle.js"],
+    "files":["main.js","bolt-main.js","bolt-search.js","boltai-tokenizer.js","boltai-preload.js","boltai/**/*","preload.js","index.html","newtab.html","search.html","extensions.html","internal.html","crash.html","split-divider.html","split-divider-preload.js","icon.svg","icon-192.png","extensions/**/*","permissions.js","preload.bundle.js"],
     "directories":{"output":"dist"},
     "win":{"target":["nsis"],"artifactName":"Bolt-Browser-Setup-${version}.${ext}"},
     "mac":{"target":["dmg","zip"],"extendInfo":{"NSCameraUsageDescription":"Bolt uses your camera when you allow a website to make video calls.","NSMicrophoneUsageDescription":"Bolt uses your microphone when you allow a website to make audio or video calls.","NSLocationUsageDescription":"Bolt shares your location only when you grant a website location permission.","NSBluetoothAlwaysUsageDescription":"Bolt accesses Bluetooth devices only when you select a device for a website.","NSAudioCaptureUsageDescription":"Bolt captures system audio only when you explicitly choose to share it."}},
