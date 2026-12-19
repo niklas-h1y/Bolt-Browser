@@ -272,6 +272,10 @@ function displayUrl(rawUrl) {
   if (!value || value === 'about:blank') return '';
   try {
     const parsed = new URL(value);
+    if (parsed.protocol === 'bolt:' && parsed.hostname === 'search') {
+      const query = parsed.searchParams.get('q') || '';
+      return 'https://bolt.browser.com/?q=' + encodeURIComponent(query);
+    }
     if (parsed.protocol === 'file:') {
       const page = path.basename(decodeURIComponent(parsed.pathname)).toLowerCase();
       if (page === 'newtab.html') return '';
