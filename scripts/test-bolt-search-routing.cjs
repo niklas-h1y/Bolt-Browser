@@ -57,3 +57,10 @@ test('Bolt Search page script parses without syntax errors', () => {
   assert.ok(script, 'search page script exists');
   assert.doesNotThrow(() => new vm.Script(script[1]));
 });
+
+test('Bolt internal search page is served as an HTML response, not fetched as a file URL', () => {
+  const handler = main.slice(main.indexOf('async function handleBoltProtocol'), main.indexOf('function registerBoltProtocol'));
+  assert.match(handler, /fs\.promises\.readFile\(path\.join\(__dirname, file\), 'utf8'\)/);
+  assert.match(handler, /Content-Type': 'text\/html; charset=utf-8/);
+  assert.doesNotMatch(handler, /net\.fetch\(target\)/);
+});
