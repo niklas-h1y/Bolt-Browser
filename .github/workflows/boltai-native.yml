@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - "boltai/**"
+      - "package.json"
+      - "scripts/build-native-runner.cjs"
+      - "boltai-preload.js"
+      - "bolt-main.js"
       - "scripts/export-qwen-tokenizer.js"
       - "scripts/test-export-qwen-tokenizer.js"
       - "boltai-tokenizer.js"
@@ -78,5 +82,11 @@ jobs:
         with:
           node-version: 22
 
-      - name: Run agent runtime tests
-        run: node --test boltai/test-agent-runtime.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js scripts/test-native-model-provider.js
+      - name: Check native BoltAI application syntax
+        run: |
+          node --check bolt-main.js
+          node --check boltai-preload.js
+          node --check scripts/build-native-runner.cjs
+
+      - name: Run agent runtime and model downloader tests
+        run: node --test boltai/test-agent-runtime.js boltai/model-downloader.test.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js scripts/test-native-model-provider.js
