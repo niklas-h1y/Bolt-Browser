@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const { BoltSearchIndex } = require('./bolt-search-index');
 const { BoltWebCrawler } = require('./bolt-web-crawler');
+const { CommonCrawlImporter } = require('./bolt-common-crawl');
 
 const MAX_BODY_BYTES = 16 * 1024;
 const MAX_SEEDS = 20;
@@ -51,6 +52,7 @@ function createBoltSearchServer(options = {}) {
     delayMs: options.delayMs ?? 1000
   });
 
+  const importer = options.importer || new CommonCrawlImporter({ index, fetch: options.fetch || globalThis.fetch });
   const searchWindows = new Map();
   let crawlActive = false;
 
@@ -89,6 +91,26 @@ function createBoltSearchServer(options = {}) {
           results
         });
       }
+      if (request.method === 'POST' && url.pathname === '/import/commoncrawl') {
+        const authorization = request.headers.authorization || '';
+        const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
+        if (!safeTokenEqual(token, adminToken) || adminToken.length < 32) {
+          return json(response, 401, { error: 'Unauthorized.' });
+        }
+        if (crawlActive) return json(response, 409, { error: 'A crawl or import is already running.' });
+        const body = await readJson(request);
+        const patterns = Array.isArray(body?.patterns) ? body.patterns : [body?.urlPattern];
+        if (!patterns.some(value => typeof value === 'string' && value.trim())) {
+          return json(response, 400, { error: 'Provide at least one Common Crawl URL pattern.' });
+        }
+        crawlActive = true;
+        try {
+          const result = await importer.import({ patterns, limit: body?.limit });
+          return json(response, 200, result);
+        } finally {
+          crawlActive = false;
+        }
+      }
       if (request.method === 'POST' && url.pathname === '/crawl') {
         const authorization = request.headers.authorization || '';
         const token = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
@@ -116,7 +138,7 @@ function createBoltSearchServer(options = {}) {
     }
   });
 
-  return { server, index, crawler };
+  return { server, index, crawler, importer };
 }
 
 if (require.main === module) {
