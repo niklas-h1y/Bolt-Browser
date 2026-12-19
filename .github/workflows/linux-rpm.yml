@@ -29,6 +29,7 @@ on:
       - "icon-512.png"
       - "app/**"
       - "extensions/**"
+      - "scripts/build-native-runner.cjs"
       - "scripts/smoke-launch.cjs"
       - "scripts/bolt-search.test.cjs"
   release:
