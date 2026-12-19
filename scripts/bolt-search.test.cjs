@@ -67,7 +67,7 @@ test('empty queries do not make a network request', async () => {
 test('replaces invalid numeric HTML entities without crashing', async () => {
   const html = '<a class="result__a" href="https://example.com/">Bad &#x110000; entity</a>';
   const results = await searchWeb('entities', async () => response(html));
-  assert.equal(results[0].title, 'Bad \\uFFFD entity');
+  assert.equal(results[0].title, 'Bad ' + String.fromCodePoint(0xfffd) + ' entity');
 });
 
 test('reports provider errors clearly', async () => {
