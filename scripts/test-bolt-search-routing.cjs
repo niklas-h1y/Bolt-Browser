@@ -16,7 +16,7 @@ test('address-bar text queries route into the first-party Bolt Search page', () 
 });
 
 test('new-tab search submits to Bolt Search and promotes it in quick access', () => {
-  assert.match(newTab, /location\.href=\(isUrl\?[\s\S]*?'bolt:\/\/search\?q='/);
+  assert.match(newTab, /location\.href=isUrl\?[\s\S]*?'bolt:\/\/search\?q='/);
   assert.match(newTab, /href="bolt:\/\/search"[^>]*>[\s\S]*?Bolt Search/);
   assert.doesNotMatch(newTab, /google\.com\/search\?q=/);
 });
