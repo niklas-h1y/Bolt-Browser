@@ -40,3 +40,12 @@ test('browser and BoltAI use the independent Bolt Search API, not an external se
   assert.match(searchProvider, /payload\.engine !== 'Bolt'/);
   assert.doesNotMatch(searchProvider, /google\.com\/search|duckduckgo\.com|bing\.com\/search/i);
 });
+
+test('search page can configure and persist its Bolt Search server', () => {
+  assert.match(preload, /getEndpoint: \(\) => invoke\('search:get-endpoint'\)/);
+  assert.match(preload, /configure: endpoint => invoke\('search:configure', endpoint\)/);
+  assert.match(main, /ipcMain\.handle\('search:configure'/);
+  assert.match(main, /uiSettings\.searchServiceUrl = normalized/);
+  assert.match(searchPage, /Connect to your Bolt Search server/);
+  assert.match(searchPage, /window\.boltSearch\.configure\(input\.value\)/);
+});
