@@ -51,6 +51,9 @@ function createBoltSearchServer(options = {}) {
     delayMs: options.delayMs ?? 1000
   });
 
+  const searchWindows = new Map();
+  let crawlActive = false;
+
   const server = http.createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://bolt-search.local');
@@ -59,6 +62,21 @@ function createBoltSearchServer(options = {}) {
         return json(response, 200, { service: 'Bolt Search', status: 'ok', indexedPages: index.size });
       }
       if (request.method === 'GET' && url.pathname === '/search') {
+        const now = Date.now();
+        const key = request.socket.remoteAddress || 'unknown';
+        const bucket = searchWindows.get(key);
+        if (!bucket || now - bucket.startedAt >= 60000) {
+          searchWindows.set(key, { startedAt: now, count: 1 });
+        } else if (bucket.count >= 60) {
+          return json(response, 429, { error: 'Search rate limit exceeded. Try again shortly.' });
+        } else {
+          bucket.count++;
+        }
+        if (searchWindows.size > 5000) {
+          for (const [address, entry] of searchWindows) {
+            if (now - entry.startedAt >= 60000) searchWindows.delete(address);
+          }
+        }
         const query = (url.searchParams.get('q') || '').trim();
         if (!query || query.length > 400) {
           return json(response, 400, { error: 'Provide a search query of up to 400 characters.' });
@@ -77,12 +95,18 @@ function createBoltSearchServer(options = {}) {
         if (!safeTokenEqual(token, adminToken) || adminToken.length < 32) {
           return json(response, 401, { error: 'Unauthorized.' });
         }
+        if (crawlActive) return json(response, 409, { error: 'A Bolt crawl is already running.' });
         const body = await readJson(request);
         const seeds = Array.isArray(body?.seeds) ? body.seeds : [body?.url];
         const filtered = seeds.filter(seed => typeof seed === 'string').slice(0, MAX_SEEDS);
         if (!filtered.length) return json(response, 400, { error: 'Provide at least one seed URL.' });
-        const result = await crawler.crawl(filtered);
-        return json(response, 200, { engine: 'Bolt', ...result });
+        crawlActive = true;
+        try {
+          const result = await crawler.crawl(filtered);
+          return json(response, 200, { engine: 'Bolt', ...result });
+        } finally {
+          crawlActive = false;
+        }
       }
       return json(response, 404, { error: 'Not found.' });
     } catch (error) {
