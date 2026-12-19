@@ -4,7 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { gzipSync } = require('node:zlib');
 const { BoltSearchIndex } = require('../bolt-search-index');
-const { CommonCrawlImporter, parseWarcResponse } = require('../bolt-common-crawl');
+const { CommonCrawlImporter, decodeChunkedBody, parseWarcResponse } = require('../bolt-common-crawl');
 
 function makeWarc(url, html) {
   const http = 'HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n' + html;
@@ -18,6 +18,12 @@ test('parses an archived Common Crawl HTTP response', () => {
   const parsed = parseWarcResponse(Buffer.from(makeWarc(url, html)), url);
   assert.match(parsed, /Imported search content/);
   assert.throws(() => parseWarcResponse(Buffer.from(makeWarc(url, html)), 'https://other.example/'), /did not match/);
+});
+
+
+test('decodes chunked HTTP bodies from archived responses', () => {
+  const encoded = Buffer.from('4\\r\\nWiki\\r\\n5\\r\\npedia\\r\\n0\\r\\n\\r\\n');
+  assert.equal(decodeChunkedBody(encoded).toString('utf8'), 'Wikipedia');
 });
 
 test('imports bounded Common Crawl WARC captures into the Bolt index', async () => {
