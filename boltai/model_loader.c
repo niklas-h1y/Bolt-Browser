@@ -227,6 +227,12 @@ int bolt_model_load_qwen3(bolt_model *model, const char *model_directory,
         else
             ok = bolt_tokenizer_load_bpe(&parsed.tokenizer, vocab_path, merges_path);
     }
+    if (ok) {
+        const size_t vocabulary_count = bolt_tokenizer_vocab_size(&parsed.tokenizer);
+        const uint64_t maximum_token_id = bolt_tokenizer_max_token_id(&parsed.tokenizer);
+        ok = vocabulary_count == parsed.config.vocabulary_size &&
+             maximum_token_id + 1u == parsed.config.vocabulary_size;
+    }
     free(vocab_path); free(merges_path); free(added_path);
 
     if (ok) ok = load_model_weights(&parsed);

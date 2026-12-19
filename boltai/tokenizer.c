@@ -238,6 +238,16 @@ int bolt_tokenizer_load_bpe(bolt_tokenizer *tokenizer,
                                               merges_path, NULL);
 }
 
+size_t bolt_tokenizer_vocab_size(const bolt_tokenizer *tokenizer) {
+    const tokenizer_impl *impl = tokenizer ? (const tokenizer_impl *)tokenizer->implementation : NULL;
+    return impl ? impl->vocab_count : 0;
+}
+
+uint32_t bolt_tokenizer_max_token_id(const bolt_tokenizer *tokenizer) {
+    const tokenizer_impl *impl = tokenizer ? (const tokenizer_impl *)tokenizer->implementation : NULL;
+    return impl && impl->vocab_count ? impl->by_id[impl->vocab_count - 1].id : 0;
+}
+
 void bolt_tokenizer_destroy(bolt_tokenizer *tokenizer) {
     if (!tokenizer) return;
     free_impl((tokenizer_impl *)tokenizer->implementation);

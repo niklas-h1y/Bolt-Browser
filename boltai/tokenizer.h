@@ -24,6 +24,8 @@ int bolt_tokenizer_load_bpe_with_added(bolt_tokenizer *tokenizer,
                                        const char *merges_path,
                                        const char *added_tokens_path);
 void bolt_tokenizer_destroy(bolt_tokenizer *tokenizer);
+size_t bolt_tokenizer_vocab_size(const bolt_tokenizer *tokenizer);
+uint32_t bolt_tokenizer_max_token_id(const bolt_tokenizer *tokenizer);
 
 /* Encodes one already-pretokenized UTF-8 piece. The caller must apply the
  * model's exact pre-tokenizer before calling this function. Returns 1 on

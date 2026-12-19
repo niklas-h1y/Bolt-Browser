@@ -7,6 +7,8 @@
 int main(void) {
     bolt_tokenizer tokenizer = {0};
     assert(bolt_tokenizer_load_bpe_with_added(&tokenizer, "testdata/vocab.tsv", "testdata/merges.tsv", "testdata/added_tokens.tsv"));
+    assert(bolt_tokenizer_vocab_size(&tokenizer) == 7);
+    assert(bolt_tokenizer_max_token_id(&tokenizer) == 6);
     uint32_t encoded[8] = {0};
     size_t count = 0;
     char decoded[64] = {0};
