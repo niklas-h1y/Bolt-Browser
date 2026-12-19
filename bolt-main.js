@@ -11,7 +11,7 @@ const { NativeModelProvider } = require('./boltai/native-model-provider');
 const { ensureQwen3Model, MODEL_ID } = require('./boltai/model-downloader');
 const { AgentRuntime } = require('./boltai/agent-runtime');
 const { ToolRegistry } = require('./boltai/tool-registry');
-const { searchWeb } = require('./bolt-search');
+const { searchBolt } = require('./bolt-search');
 
 const CONTEXT_CAPACITY = 2048;
 const MAX_NEW_TOKENS = 256;
@@ -156,7 +156,7 @@ function createAgent(modelProvider) {
       }
     }
   }, async ({ query }) => {
-    const results = await searchWeb(query, (url, options) => net.fetch(url, options));
+    const results = await searchBolt(query, (url, options) => net.fetch(url, options), process.env.BOLT_SEARCH_API_URL);
     return results.map((item, index) => ({
       rank: index + 1,
       title: item.title,
