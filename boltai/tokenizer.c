@@ -69,15 +69,20 @@ static int load_vocab(tokenizer_impl *impl, const char *path) {
     size_t capacity = 0;
     while (fgets(line, sizeof(line), file)) {
         size_t n = strlen(line);
+        if (n == sizeof(line) - 1 && line[n - 1] != '\n' && !feof(file)) { fclose(file); return 0; }
+        if (n == sizeof(line) - 1 && line[n - 1] != '\n' && !feof(file)) { fclose(file); return 0; }
         if (n && line[n - 1] == '\n') line[--n] = '\0';
         if (n && line[n - 1] == '\r') line[--n] = '\0';
         if (n == 0) continue;
         char *tab = strchr(line, '\t');
         if (!tab || tab == line || !tab[1]) { fclose(file); return 0; }
         *tab++ = '\0';
+        for (const char *digit = line; *digit; ++digit) {
+            if (*digit < '0' || *digit > '9') { fclose(file); return 0; }
+        }
         char *end = NULL;
         unsigned long value = strtoul(line, &end, 10);
-        if (!end || *end || value > UINT32_MAX) { fclose(file); return 0; }
+        if (!end || end == line || *end || value > UINT32_MAX) { fclose(file); return 0; }
         if (impl->vocab_count == capacity) {
             size_t next = capacity ? capacity * 2 : 256;
             if (next < capacity || next > SIZE_MAX / sizeof(vocab_entry)) { fclose(file); return 0; }
@@ -306,14 +311,28 @@ static int decode_symbol(const char *token, unsigned char *bytes, size_t capacit
         uint32_t cp;
         size_t width;
         if (c < 0x80) { cp = c; width = 1; }
-        else if ((c & 0xe0) == 0xc0 && i + 1 < n) {
-            cp = ((uint32_t)(c & 0x1f) << 6) | ((unsigned char)token[i + 1] & 0x3f); width = 2;
-        } else if ((c & 0xf0) == 0xe0 && i + 2 < n) {
-            cp = ((uint32_t)(c & 0x0f) << 12) | (((unsigned char)token[i + 1] & 0x3f) << 6) |
-                 ((unsigned char)token[i + 2] & 0x3f); width = 3;
-        } else if ((c & 0xf8) == 0xf0 && i + 3 < n) {
-            cp = ((uint32_t)(c & 0x07) << 18) | (((unsigned char)token[i + 1] & 0x3f) << 12) |
-                 (((unsigned char)token[i + 2] & 0x3f) << 6) | ((unsigned char)token[i + 3] & 0x3f); width = 4;
+        else if (c >= 0xc2 && c <= 0xdf && i + 1 < n &&
+                 ((unsigned char)token[i + 1] & 0xc0) == 0x80) {
+            cp = ((uint32_t)(c & 0x1f) << 6) | ((unsigned char)token[i + 1] & 0x3f);
+            width = 2;
+        } else if (c >= 0xe0 && c <= 0xef && i + 2 < n &&
+                   ((unsigned char)token[i + 1] & 0xc0) == 0x80 &&
+                   ((unsigned char)token[i + 2] & 0xc0) == 0x80) {
+            unsigned char c1 = (unsigned char)token[i + 1];
+            if ((c == 0xe0 && c1 < 0xa0) || (c == 0xed && c1 >= 0xa0)) return 0;
+            cp = ((uint32_t)(c & 0x0f) << 12) | ((uint32_t)(c1 & 0x3f) << 6) |
+                 ((unsigned char)token[i + 2] & 0x3f);
+            width = 3;
+        } else if (c >= 0xf0 && c <= 0xf4 && i + 3 < n &&
+                   ((unsigned char)token[i + 1] & 0xc0) == 0x80 &&
+                   ((unsigned char)token[i + 2] & 0xc0) == 0x80 &&
+                   ((unsigned char)token[i + 3] & 0xc0) == 0x80) {
+            unsigned char c1 = (unsigned char)token[i + 1];
+            if ((c == 0xf0 && c1 < 0x90) || (c == 0xf4 && c1 >= 0x90)) return 0;
+            cp = ((uint32_t)(c & 0x07) << 18) | ((uint32_t)(c1 & 0x3f) << 12) |
+                 (((unsigned char)token[i + 2] & 0x3f) << 6) |
+                 ((unsigned char)token[i + 3] & 0x3f);
+            width = 4;
         } else return 0;
         unsigned char value;
         if (!unicode_to_byte(cp, &value) || used == capacity) return 0;
