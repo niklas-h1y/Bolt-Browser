@@ -14,6 +14,8 @@ static const char valid_json[] =
     "\"num_key_value_heads\":8,"
     "\"head_dim\":128,"
     "\"vocab_size\":151936,"
+    "\"bos_token_id\":151643,"
+    "\"eos_token_id\":151645,"
     "\"max_position_embeddings\":262144,"
     "\"rms_norm_eps\":0.000001,"
     "\"rope_theta\":5000000,"
@@ -31,6 +33,8 @@ static void test_valid_config(void) {
     assert(config.kv_head_count == 8);
     assert(config.head_dimension == 128);
     assert(config.vocabulary_size == 151936);
+    assert(config.bos_token_id == 151643);
+    assert(config.eos_token_id == 151645);
     assert(config.max_position_embeddings == 262144);
     assert(config.tie_word_embeddings == 1);
 }
@@ -59,6 +63,17 @@ static void test_root_key_and_boolean_validation(void) {
     assert(!bolt_model_config_parse_qwen3(bad_boolean, &config));
 }
 
+
+static void test_reject_out_of_range_special_token_ids(void) {
+    bolt_model_config config = {0};
+    char invalid[sizeof(valid_json)];
+    strcpy(invalid, valid_json);
+    char *eos = strstr(invalid, "\"eos_token_id\":151645");
+    assert(eos);
+    eos[strlen("\"eos_token_id\":")] = '9';
+    assert(!bolt_model_config_parse_qwen3(invalid, &config));
+}
+
 static void test_reject_invalid_configs(void) {
     bolt_model_config config = {0};
     assert(!bolt_model_config_parse_qwen3(NULL, &config));
@@ -77,6 +92,7 @@ static void test_reject_invalid_configs(void) {
 int main(void) {
     test_valid_config();
     test_root_key_and_boolean_validation();
+    test_reject_out_of_range_special_token_ids();
     test_reject_invalid_configs();
     puts("BoltAI model config tests passed.");
     return 0;

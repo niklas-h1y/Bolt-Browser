@@ -47,7 +47,7 @@ The official repository currently publishes three sharded `safetensors` weight f
 2. Implement the Qwen3 decoder block: input RMSNorm, Q/K/V projections, per-head Q/K RMSNorm, split-half RoPE, GQA, output projection, post-attention RMSNorm, gated MLP (gate/up projections, SiLU, elementwise product, down projection), and residual connections. **Initial single-token decode block and sequential causal prefill implemented** in `transformer.c`.
 3. Support the model's tied token embedding and output projection behavior.
 4. Implement a config-driven model loader; do not hard-code the dimensions above into tensor kernels.
-5. Match the official Qwen2 tokenizer assets and chat template exactly, including added-token matching, message boundary IDs, and stop-token behavior.
+5. Match the official Qwen2 tokenizer assets and chat template exactly, including added-token matching, message boundary IDs, and both generation stop IDs (151645 and 151643).
 6. Load all safetensors shards using the index file, validate tensor names/shapes/dtypes/offsets, and support BF16 weights without a full FP32 duplicate.
 7. Validate intermediate tensors and logits against reference outputs before enabling user-facing generation.
 

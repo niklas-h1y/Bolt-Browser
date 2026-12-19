@@ -16,6 +16,8 @@ typedef struct bolt_model_config {
     size_t kv_head_count;
     size_t head_dimension;
     size_t vocabulary_size;
+    size_t bos_token_id;
+    size_t eos_token_id;
     size_t max_position_embeddings;
     float rms_norm_epsilon;
     float rope_theta;

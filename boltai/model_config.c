@@ -123,12 +123,16 @@ int bolt_model_config_parse_qwen3(const char *json, bolt_model_config *config) {
         !read_size(json, "num_key_value_heads", &parsed.kv_head_count) ||
         !read_size(json, "head_dim", &parsed.head_dimension) ||
         !read_size(json, "vocab_size", &parsed.vocabulary_size) ||
+        !read_size(json, "bos_token_id", &parsed.bos_token_id) ||
+        !read_size(json, "eos_token_id", &parsed.eos_token_id) ||
         !read_size(json, "max_position_embeddings", &parsed.max_position_embeddings) ||
         !read_float(json, "rms_norm_eps", &parsed.rms_norm_epsilon) ||
         !read_float(json, "rope_theta", &parsed.rope_theta) ||
         !read_bool(json, "tie_word_embeddings", &parsed.tie_word_embeddings))
         return 0;
-    if (parsed.query_head_count % parsed.kv_head_count != 0 ||
+    if (parsed.bos_token_id >= parsed.vocabulary_size ||
+        parsed.eos_token_id >= parsed.vocabulary_size ||
+        parsed.query_head_count % parsed.kv_head_count != 0 ||
         parsed.query_head_count > SIZE_MAX / parsed.head_dimension ||
         parsed.kv_head_count > SIZE_MAX / parsed.head_dimension ||
         parsed.hidden_size == 0 || parsed.intermediate_size == 0)
