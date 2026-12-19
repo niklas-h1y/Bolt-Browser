@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Bolt Browser — Downloads</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1020;--panel:#151d31;--muted:#aab5ca;--text:#f4f7ff;--accent:#70a5ff;--border:#2a3650}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#1b2b4a 0,var(--bg) 55%);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;display:grid;place-items:center;padding:28px}
+    main{width:min(680px,100%);background:rgba(21,29,49,.94);border:1px solid var(--border);border-radius:22px;padding:clamp(24px,5vw,44px);box-shadow:0 24px 80px #0006}
+    .brand{font-size:13px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+    h1{font-size:clamp(30px,6vw,46px);line-height:1.08;margin:12px 0}
+    p{color:var(--muted)}label{display:block;font-weight:650;margin:28px 0 8px}
+    select,button{width:100%;border-radius:12px;padding:14px 16px;font:inherit}
+    select{background:#0d1527;color:var(--text);border:1px solid #405071}
+    button{margin-top:14px;border:0;background:var(--accent);color:#071326;font-weight:800;cursor:pointer}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    .meta{margin-top:22px;padding-top:18px;border-top:1px solid var(--border);font-size:14px}
+    .status{min-height:24px;margin-top:12px;font-size:14px;color:var(--muted)}
+    .status.error{color:#ffaaa7}.status.ok{color:#9fe2b2}
+    .small{font-size:12px;color:#8794ad}.formats{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+    .chip{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:4px 9px;color:var(--muted)}
+    a{color:var(--accent)}
+  </style>
+</head>
+<body>
+<main>
+  <div class="brand">Bolt Browser</div>
+  <h1>Get the latest build.</h1>
+  <p>Choose your operating system package. Downloads are taken from the latest successful builds on the main branch.</p>
+  <label for="format">Choose download format</label>
+  <select id="format" disabled><option>Loading available downloads…</option></select>
+  <button id="download" disabled>Download Bolt Browser</button>
+  <div id="status" class="status" role="status" aria-live="polite">Checking the latest successful builds…</div>
+  <div class="meta">
+    <div id="build-info">Build information will appear here.</div>
+    <div class="formats" id="available"></div>
+  </div>
+  <p class="small">Only successful builds are listed. Build artifacts are retained by GitHub for a limited time and are refreshed whenever a newer successful build is published.</p>
+  <p class="small"><a href="https://github.com/niklas-h1y/Bolt-Browser">Source code on GitHub</a> · <a href="https://github.com/niklas-h1y/Bolt-Browser/actions">Build history</a></p>
+</main>
+<script>
+(() => {
+  const owner='niklas-h1y', repo='Bolt-Browser', branch='main';
+  const api='https://api.github.com/repos/'+owner+'/'+repo;
+  const formats=[
+    {label:'Windows · EXE installer',ext:'.exe',artifact:'Bolt-Browser-Windows-Setup'},
+    {label:'macOS · DMG',ext:'.dmg',artifact:'Bolt-Browser-macOS-DMG'},
+    {label:'macOS · PKG',ext:'.pkg',artifact:'Bolt-Browser-macOS-PKG'},
+    {label:'Linux · DEB',ext:'.deb',artifact:'Bolt-Browser-Linux-DEB-x86_64'},
+    {label:'Linux · RPM',ext:'.rpm',artifact:'Bolt-Browser-Linux-RPM-x86_64'},
+    {label:'Linux · AppImage',ext:'.AppImage',artifact:'Bolt-Browser-Linux-AppImage-x86_64'}
+  ];
+  const select=document.getElementById('format'), button=document.getElementById('download');
+  const status=document.getElementById('status'), info=document.getElementById('build-info'), chips=document.getElementById('available');
+  let choices=[];
+  const setStatus=(message,kind='')=>{status.textContent=message;status.className='status '+kind};
+  async function getJson(url){
+    const response=await fetch(url,{headers:{Accept:'application/vnd.github+json'}});
+    if(!response.ok) throw new Error('GitHub API returned '+response.status);
+    return response.json();
+  }
+  async function load(){
+    try{
+      const data=await getJson(api+'/actions/runs?branch='+branch+'&status=success&per_page=100');
+      const runs=(data.workflow_runs||[]).filter(r=>r.conclusion==='success');
+      const found=[];
+      // Check newest successful workflow runs first; each format can come from its own workflow.
+      for(const run of runs){
+        const artifacts=await getJson(api+'/actions/runs/'+run.id+'/artifacts?per_page=100');
+        for(const artifact of (artifacts.artifacts||[])){
+          if(artifact.expired) continue;
+          const spec=formats.find(f=>f.artifact===artifact.name);
+          if(!spec||found.some(x=>x.spec.artifact===spec.artifact)) continue;
+          found.push({spec,artifact,run});
+        }
+        if(found.length===formats.length) break;
+      }
+      choices=found.sort((a,b)=>formats.findIndex(f=>f.artifact===a.spec.artifact)-formats.findIndex(f=>f.artifact===b.spec.artifact));
+      select.replaceChildren();
+      if(!choices.length){
+        select.add(new Option('No successful build artifacts available',''));
+        setStatus('No current successful artifacts were found. Check the build history and try again.','error');
+        return;
+      }
+      for(const item of choices) select.add(new Option(item.spec.label,item.artifact.id));
+      select.disabled=false;button.disabled=false;
+      const latest=choices.reduce((a,b)=>new Date(a.run.created_at)>new Date(b.run.created_at)?a:b);
+      info.textContent='Latest available build: '+new Date(latest.run.created_at).toLocaleString()+' · '+latest.run.head_sha.slice(0,7);
+      chips.replaceChildren(...choices.map(x=>{const el=document.createElement('span');el.className='chip';el.textContent=x.spec.ext;return el;}));
+      setStatus(choices.length+' download format(s) available.','ok');
+    }catch(error){
+      setStatus('Could not load downloads: '+error.message+'. Please try again later.','error');
+      select.replaceChildren(new Option('Downloads temporarily unavailable',''));
+    }
+  }
+  button.addEventListener('click',()=>{
+    const choice=choices.find(x=>String(x.artifact.id)===select.value);
+    if(!choice)return;
+    // The artifact API responds with a redirect to GitHub's temporary archive URL.
+    window.location.href=api+'/actions/artifacts/'+choice.artifact.id+'/zip';
+    setStatus('Starting download…');
+  });
+  load();
+})();
+</script>
+</body>
+</html>
