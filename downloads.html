@@ -37,7 +37,7 @@
     <div id="build-info">Build information will appear here.</div>
     <div class="formats" id="available"></div>
   </div>
-  <p class="small">Only successful builds are listed. Build artifacts are retained by GitHub for a limited time and are refreshed whenever a newer successful build is published.</p>
+  <p class="small">GitHub Actions provides build artifacts as ZIP archives. Each ZIP contains the selected installer file. Artifacts are retained by GitHub for a limited time and refreshed whenever a newer successful build is published.</p>
   <p class="small"><a href="https://github.com/niklas-h1y/Bolt-Browser">Source code on GitHub</a> · <a href="https://github.com/niklas-h1y/Bolt-Browser/actions">Build history</a></p>
 </main>
 <script>
@@ -45,12 +45,12 @@
   const owner='niklas-h1y', repo='Bolt-Browser', branch='main';
   const api='https://api.github.com/repos/'+owner+'/'+repo;
   const formats=[
-    {label:'Windows · EXE installer',ext:'.exe',artifact:'Bolt-Browser-Windows-Setup'},
-    {label:'macOS · DMG',ext:'.dmg',artifact:'Bolt-Browser-macOS-DMG'},
-    {label:'macOS · PKG',ext:'.pkg',artifact:'Bolt-Browser-macOS-PKG'},
-    {label:'Linux · DEB',ext:'.deb',artifact:'Bolt-Browser-Linux-DEB-x86_64'},
-    {label:'Linux · RPM',ext:'.rpm',artifact:'Bolt-Browser-Linux-RPM-x86_64'},
-    {label:'Linux · AppImage',ext:'.AppImage',artifact:'Bolt-Browser-Linux-AppImage-x86_64'}
+    {label:'Windows · EXE installer (ZIP)',ext:'.exe',artifact:'Bolt-Browser-Windows-Setup'},
+    {label:'macOS · DMG (ZIP)',ext:'.dmg',artifact:'Bolt-Browser-macOS-DMG'},
+    {label:'macOS · PKG (ZIP)',ext:'.pkg',artifact:'Bolt-Browser-macOS-PKG'},
+    {label:'Linux · DEB (ZIP)',ext:'.deb',artifact:'Bolt-Browser-Linux-DEB-x86_64'},
+    {label:'Linux · RPM (ZIP)',ext:'.rpm',artifact:'Bolt-Browser-Linux-RPM-x86_64'},
+    {label:'Linux · AppImage (ZIP)',ext:'.AppImage',artifact:'Bolt-Browser-Linux-AppImage-x86_64'}
   ];
   const select=document.getElementById('format'), button=document.getElementById('download');
   const status=document.getElementById('status'), info=document.getElementById('build-info'), chips=document.getElementById('available');
