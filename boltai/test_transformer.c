@@ -61,6 +61,9 @@ static void test_single_token_block(void) {
 
     const float input[] = {1, 2, 3, 4};
     float output[4] = {0};
+    assert(!bolt_transformer_block_f32(&config, &weights, &cache,
+                                       input, output, 1, &workspace));
+    assert(cache.length == 0);
     assert(bolt_transformer_block_f32(&config, &weights, &cache,
                                       input, output, 0, &workspace));
     assert(cache.length == 1);
