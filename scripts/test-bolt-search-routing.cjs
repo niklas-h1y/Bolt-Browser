@@ -53,7 +53,7 @@ test('search page can configure and persist its Bolt Search server', () => {
 });
 
 test('Bolt Search page script parses without syntax errors', () => {
-  const script = searchPage.match(/<script>([\\s\\S]*?)<\\/script>/);
+  const script = searchPage.match(/<script>([\s\S]*?)<\/script>/);
   assert.ok(script, 'search page script exists');
   assert.doesNotThrow(() => new vm.Script(script[1]));
 });
