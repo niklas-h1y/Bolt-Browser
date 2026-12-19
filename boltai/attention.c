@@ -13,6 +13,13 @@ static int checked_product(size_t a, size_t b, size_t *result) {
     return 1;
 }
 
+static int all_finite(const float *values, size_t count) {
+    if (!values) return 0;
+    for (size_t i = 0; i < count; ++i)
+        if (!isfinite(values[i])) return 0;
+    return 1;
+}
+
 int bolt_kv_cache_init(bolt_kv_cache *cache, size_t capacity,
                        size_t head_count, size_t head_dimension) {
     if (!cache || capacity == 0 || head_count == 0 ||
@@ -75,7 +82,8 @@ int bolt_kv_cache_append(bolt_kv_cache *cache, const float *keys,
     size_t elements, offset;
     if (!checked_product(cache->head_count, cache->head_dimension,
                          &elements) ||
-        !checked_product(cache->length, elements, &offset)) return 0;
+        !checked_product(cache->length, elements, &offset) ||
+        !all_finite(keys, elements) || !all_finite(values, elements)) return 0;
 
     memcpy(cache->keys + offset, keys, elements * sizeof(float));
     memcpy(cache->values + offset, values, elements * sizeof(float));
@@ -92,12 +100,16 @@ int bolt_multihead_attention_f32(const float *query,
         cache->head_count == 0 || cache->head_dimension == 0 ||
         cache->length > cache->capacity) return 0;
 
-    size_t required_scores, head_elements;
+    size_t required_scores, head_elements, cache_elements;
     if (!checked_product(cache->head_count, cache->length,
                          &required_scores) ||
         !checked_product(cache->head_count, cache->head_dimension,
                          &head_elements) ||
-        score_capacity < required_scores) return 0;
+        !checked_product(cache->length, head_elements, &cache_elements) ||
+        score_capacity < required_scores ||
+        !all_finite(query, head_elements) ||
+        !all_finite(cache->keys, cache_elements) ||
+        !all_finite(cache->values, cache_elements)) return 0;
 
     const float scale = 1.0f / sqrtf((float)cache->head_dimension);
     for (size_t head = 0; head < cache->head_count; ++head) {
