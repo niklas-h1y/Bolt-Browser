@@ -417,9 +417,10 @@ function layoutViews() {
   }
 }
 ipcMain.handle('boltai:sidebar-toggle', (event, open) => {
-  if (!win || event.sender !== win.webContents) throw new Error('BoltAI sidebar access denied.');
+  if (!win || ![win.webContents, ...BrowserWindow.getAllWindows().filter(window => !window.isDestroyed() && path.basename(new URL(window.webContents.getURL() || 'file:///').pathname).toLowerCase() === 'boltai.html').map(window => window.webContents)].includes(event.sender)) throw new Error('BoltAI sidebar access denied.');
   boltAiSidebarOpen = Boolean(open);
   layoutViews();
+  if (!win.isDestroyed()) win.webContents.send('boltai:window-state', boltAiSidebarOpen);
   return { open: boltAiSidebarOpen };
 });
 
