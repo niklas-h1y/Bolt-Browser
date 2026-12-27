@@ -61,6 +61,7 @@ async function collectGeneration(model, prompt, options, onDelta, onReasoning) {
   let insideThink = false;
   let raw = '';
   let reasoning = '';
+  const visibleStreamer = createVisibleStreamer(onDelta);
   const THINK_OPEN = '<think>';
   const THINK_CLOSE = '</think>';
   function emit(value) {
@@ -70,7 +71,7 @@ async function collectGeneration(model, prompt, options, onDelta, onReasoning) {
       if (typeof onReasoning === 'function') onReasoning(value);
     } else {
       raw += value;
-      if (typeof onDelta === 'function') onDelta(value);
+      visibleStreamer.consume(value);
     }
   }
   function consume(chunk, final = false) {
@@ -107,7 +108,8 @@ async function collectGeneration(model, prompt, options, onDelta, onReasoning) {
     }
     consume('', true);
   }
-  visibleStreamer.finish();\n  return { text: raw, reasoning };
+  visibleStreamer.finish();
+  return { text: raw, reasoning };
 }
 
 class AgentRuntime {
@@ -129,15 +131,17 @@ class AgentRuntime {
     const messages = (options.messages || []).map(message => ({ ...message }));
     if (!messages.length) throw new TypeError('At least one conversation message is required.');
     const signal = options.signal;
-    let rounds = 0;\n    let reasoning = '';
+    let rounds = 0;
+    let reasoning = '';
     for (;;) {
       if (signal && signal.aborted) throw new Error('Generation cancelled.');
       const prompt = applyQwen3ChatTemplate(messages, {
         tools: this.registry.describe(),
         addGenerationPrompt: true
       });
-      const raw = await collectGeneration(this.model, prompt, { signal }, options.onDelta);
-      const parsed = parseQwen3ToolCalls(raw);
+      const generated = await collectGeneration(this.model, prompt, { signal }, options.onDelta, options.onReasoning);
+      reasoning += generated.reasoning;
+      const parsed = parseQwen3ToolCalls(generated.text);
       if (!parsed.calls.length) {
         return { text: parsed.content, reasoning, messages, toolRounds: rounds };
       }
