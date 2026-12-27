@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld('boltAI', {
     ipcRenderer.send('boltai:window-hide');
   },
   onProgress: callback => ipcRenderer.on('boltai:setup-progress', (_event, value) => callback(value)),
-  onDelta: callback => ipcRenderer.on('boltai:delta', (_event, value) => callback(value)),\n  onReasoningDelta: callback => ipcRenderer.on('boltai:reasoning-delta', (_event, value) => callback(value))
+  onDelta: callback => ipcRenderer.on('boltai:delta', (_event, value) => callback(value)),
+  onReasoningDelta: callback => ipcRenderer.on('boltai:reasoning-delta', (_event, value) => callback(value))
 });
