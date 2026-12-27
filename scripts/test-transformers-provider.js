@@ -63,6 +63,6 @@ test('rejects empty prompts and concurrent generation', async () => {
     pipelineFactory,
     streamerFactory: FakeTextStreamer
   });
-  await assert.rejects(provider.generate('   '), /non-empty prompt/);
+  await assert.rejects(async () => {\n    for await (const _chunk of provider.generate('   ')) {}\n  }, /non-empty prompt/);
   provider.dispose();
 });
