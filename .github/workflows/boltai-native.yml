@@ -1,44 +1,22 @@
-name: BoltAI native engine
+name: BoltAI Transformers.js
 
 on:
   push:
     branches: [main]
     paths:
       - "boltai/**"
-      - "package.json"
-      - "scripts/build-native-runner.cjs"
-      - "boltai-preload.js"
       - "bolt-main.js"
-      - "main.js"
-      - "preload.js"
-      - "search.html"
-      - "newtab.html"
-      - "scripts/export-qwen-tokenizer.js"
-      - "scripts/test-export-qwen-tokenizer.js"
-      - "boltai-tokenizer.js"
-      - "scripts/test-qwen3-tokenizer.js"
-      - "scripts/test-native-model-provider.js"
-      - "scripts/test-bolt-search-routing.cjs"
-      - "bolt-search.js"
-      - "bolt-search-index.js"
-      - "bolt-search-crawler.js"
-      - "bolt-web-crawler.js"
-      - "bolt-search-server.js"
-      - "scripts/bolt-search.test.cjs"
-      - "scripts/bolt-search-index.test.cjs"
-      - "scripts/bolt-search-crawler.test.cjs"
-      - "scripts/bolt-web-crawler.test.cjs"
-      - "scripts/bolt-search-server.test.cjs"
-      - "scripts/test-native-runner.cjs"
-      - "scripts/fake-native-runner.cjs"
+      - "boltai-preload.js"
+      - "package.json"
+      - "scripts/test-transformers-provider.js"
       - ".github/workflows/boltai-native.yml"
   pull_request:
     paths:
       - "boltai/**"
-      - "scripts/export-qwen-tokenizer.js"
-      - "scripts/test-export-qwen-tokenizer.js"
-      - "boltai-tokenizer.js"
-      - "scripts/test-qwen3-tokenizer.js"
+      - "bolt-main.js"
+      - "boltai-preload.js"
+      - "package.json"
+      - "scripts/test-transformers-provider.js"
       - ".github/workflows/boltai-native.yml"
   workflow_dispatch:
 
@@ -46,49 +24,8 @@ permissions:
   contents: read
 
 jobs:
-  native-tests:
-    name: Native tests (${{ matrix.compiler }})
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        compiler: [gcc, clang]
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Install compiler
-        if: matrix.compiler == 'clang'
-        run: sudo apt-get update && sudo apt-get install -y clang
-
-      - name: Build library and run tests
-        working-directory: boltai
-        env:
-          CC: ${{ matrix.compiler }}
-          CFLAGS: -O2 -std=c11 -Wall -Wextra -Wpedantic -Werror
-        run: |
-          make clean
-          make all test
-          node ../scripts/test-native-runner.cjs
-
-  sanitizers:
-    name: Address and undefined-behavior sanitizers
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Build and run tests with sanitizers
-        working-directory: boltai
-        env:
-          CC: gcc
-          CFLAGS: -O1 -g -std=c11 -Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-omit-frame-pointer
-        run: |
-          make clean
-          make test
-
   agent-tests:
-    name: BoltAI agent runtime tests
+    name: BoltAI runtime tests
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -99,16 +36,21 @@ jobs:
         with:
           node-version: 22
 
-      - name: Check native BoltAI application syntax
-        run: |
-          node --check main.js
-          node --check preload.js
-          node --check bolt-search.js
-          node --check bolt-search-server.js
-          node --check bolt-web-crawler.js
-          node --check bolt-main.js
-          node --check boltai-preload.js
-          node --check scripts/build-native-runner.cjs
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
 
-      - name: Run agent runtime and model downloader tests
-        run: node --test boltai/test-agent-runtime.js boltai/model-downloader.test.js scripts/test-export-qwen-tokenizer.js scripts/test-qwen3-tokenizer.js scripts/test-native-model-provider.js scripts/test-bolt-search-routing.cjs scripts/bolt-search.test.cjs scripts/bolt-search-index.test.cjs scripts/bolt-search-crawler.test.cjs scripts/bolt-web-crawler.test.cjs scripts/bolt-search-server.test.cjs
+      - name: Check BoltAI JavaScript syntax
+        run: |
+          node --check bolt-main.js
+          node --check boltai/agent-runtime.js
+          node --check boltai/chat-template.js
+          node --check boltai/tool-registry.js
+          node --check boltai/transformers-provider.js
+          node --check boltai-preload.js
+          node --check scripts/test-transformers-provider.js
+
+      - name: Run BoltAI tests
+        run: npm run test:boltai
+
+      - name: Run browser search tests
+        run: npm run test:search
