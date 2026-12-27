@@ -15,7 +15,7 @@ The model is downloaded automatically from Hugging Face and cached in the Electr
 
 ## Model and performance
 
-The default model is Qwen3 0.6B ONNX with 4-bit quantized weights. It is intentionally smaller than the previous 4B model to reduce download size, memory use, and generation latency. Inference uses the ONNX Runtime backend available to the Electron main process; GPU acceleration depends on the installed runtime and hardware.
+The default model is Qwen3 0.6B ONNX with 4-bit quantized weights. It is intentionally smaller than the previous 4B model to reduce download size, memory use, and generation latency. Inference currently uses ONNX Runtime in the Electron main process with CPU execution. A WebGPU renderer backend would be a separate optimization.
 
 The first launch requires an internet connection to download model files. Subsequent launches reuse the local cache.
 
