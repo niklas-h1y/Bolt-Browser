@@ -16,7 +16,7 @@ const MAX_NEW_TOKENS = 256;
 let busy = 0;
 let aiState = {
   status: 'preparing',
-  message: 'Preparing native BoltAI…',
+  message: 'Preparing Transformers.js…',
   percent: 0,
   model: MODEL_ID
 };
