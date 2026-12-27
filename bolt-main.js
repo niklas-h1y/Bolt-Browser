@@ -1,5 +1,7 @@
 'use strict';
 
+// Keep BoltAI panel and preload syntax fixes covered by the Windows installer CI path filter.
+
 // Keep this entry point covered by the Windows installer CI path filter.
 
 require('./main.js');
