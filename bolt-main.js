@@ -2,7 +2,7 @@
 
 require('./main.js');
 
-const { app, ipcMain, dialog, BrowserWindow, net, screen } = require('electron');
+const { app, ipcMain, dialog, BrowserWindow, net } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -32,7 +32,7 @@ let aiWindowReady = false;
 function positionAiWindow() {
   if (!browserWindow || browserWindow.isDestroyed() || !aiWindow || aiWindow.isDestroyed()) return;
   const bounds = browserWindow.getContentBounds();
-  const width = Math.min(440, Math.max(340, Math.round(bounds.width * 0.34)));
+  const width = Math.min(420, Math.max(320, Math.floor(bounds.width * 0.36)), Math.max(0, bounds.width - 360));
   aiWindow.setBounds({ x: bounds.x + bounds.width - width, y: bounds.y, width, height: bounds.height }, false);
 }
 function createAiWindow(parent) {
