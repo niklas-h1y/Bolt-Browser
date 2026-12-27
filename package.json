@@ -45,6 +45,8 @@
       "bolt-main.js",
       "bolt-search.js",
       "boltai-preload.js",
+      "boltai-window-preload.js",
+      "boltai.html",
       "preload.js",
       "index.html",
       "newtab.html",
