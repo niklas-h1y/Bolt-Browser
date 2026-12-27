@@ -18,8 +18,16 @@ if (window.location.protocol === 'file:' && window.location.pathname.endsWith('/
     launch.textContent = '✦ BoltAI';
     launch.onclick = async () => {
       launch.disabled = true;
-      try { await window.boltAI.open(); }
-      catch (error) { window.alert('BoltAI could not open: ' + (error.message || String(error))); }
+      try {
+        // Keep the launcher independent of a page-world bridge lookup. The
+        // preload owns ipcRenderer and can invoke the two trusted main-process
+        // handlers directly even if a stale/overridden window.boltAI is absent.
+        await ipcRenderer.invoke('boltai:sidebar-toggle', true);
+        await ipcRenderer.invoke('boltai:window-toggle');
+      } catch (error) {
+        console.error('BoltAI launcher failed:', error);
+        window.alert('BoltAI could not open: ' + (error.message || String(error)));
+      }
       finally { launch.disabled = false; }
     };
     const toolbar = document.querySelector('.toolbar');
