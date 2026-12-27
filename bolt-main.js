@@ -7,13 +7,11 @@ const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { NativeModelProvider } = require('./boltai/native-model-provider');
-const { ensureQwen3Model, MODEL_ID } = require('./boltai/model-downloader');
+const { TransformersModelProvider, MODEL_ID } = require('./boltai/transformers-provider');
 const { AgentRuntime } = require('./boltai/agent-runtime');
 const { ToolRegistry } = require('./boltai/tool-registry');
 const { searchBolt } = require('./bolt-search');
 
-const CONTEXT_CAPACITY = 2048;
 const MAX_NEW_TOKENS = 256;
 let busy = 0;
 let aiState = {
@@ -34,14 +32,8 @@ function publishAi(update) {
   }
 }
 
-function getModelDirectory() {
-  return path.join(app.getPath('userData'), 'models', 'Qwen3-4B-Instruct-2507');
-}
-
-function getRunnerPath() {
-  const name = process.platform === 'win32' ? 'boltai-runner.exe' : 'boltai-runner';
-  if (app.isPackaged) return path.join(process.resourcesPath, 'boltai', name);
-  return path.join(__dirname, 'boltai', 'build', name);
+function getModelCacheDirectory() {
+  return path.join(app.getPath('userData'), 'models', 'transformers');
 }
 
 function guard(event) {
@@ -207,41 +199,27 @@ async function ensureAi() {
     try {
       publishAi({
         status: 'preparing',
-        message: 'Checking the native BoltAI engine…',
+        message: 'Initializing Transformers.js…',
         percent: 0,
         model: MODEL_ID
       });
-      const runnerPath = getRunnerPath();
-      if (!fs.existsSync(runnerPath)) {
-        throw new Error('The native BoltAI runner is missing. Reinstall Bolt Browser or build the native runner.');
-      }
-      const model = await ensureQwen3Model({
-        modelDirectory: getModelDirectory(),
-        onProgress: update => publishAi(update)
-      });
-      publishAi({
-        status: 'loading',
-        message: 'Loading the 4B local model into the native engine…',
-        percent: 99
-      });
-      provider = new NativeModelProvider({
-        runnerPath,
-        modelDirectory: model.modelDirectory,
-        contextCapacity: CONTEXT_CAPACITY,
+      provider = new TransformersModelProvider({
+        modelId: MODEL_ID,
+        cacheDir: getModelCacheDirectory(),
         maxNewTokens: MAX_NEW_TOKENS,
-        addedTokensPath: path.join(model.modelDirectory, 'added_tokens.tsv')
+        onProgress: update => publishAi(update)
       });
       await provider.start();
       agent = createAgent(provider);
       publishAi({
         status: 'ready',
-        message: 'BoltAI ready · Native local inference',
+        message: 'BoltAI ready · Transformers.js',
         percent: 100,
-        runtime: 'Native C inference',
+        runtime: 'Transformers.js · ONNX Runtime',
         model: MODEL_ID
       });
     } catch (error) {
-      publishAi({ status: 'error', message: error.message, percent: 0 });
+      publishAi({ status: 'error', message: error.message, percent: 0, model: MODEL_ID });
       console.error('BoltAI setup failed:', error);
     } finally {
       setupPromise = null;
@@ -301,7 +279,7 @@ app.on('before-quit', () => {
 
 ipcMain.handle('boltai:status', event => {
   guard(event);
-  return { ...aiState, runtime: 'Native C inference', model: MODEL_ID };
+  return { ...aiState, runtime: 'Transformers.js · ONNX Runtime', model: MODEL_ID };
 });
 
 ipcMain.handle('boltai:chat', async (event, prompt) => {
