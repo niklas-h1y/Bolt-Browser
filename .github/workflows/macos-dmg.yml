@@ -10,9 +10,8 @@ on:
       - "main.js"
       - "bolt-main.js"
       - "bolt-search.js"
-      - "boltai-tokenizer.js"
       - "boltai/**"
-      - "scripts/export-qwen-tokenizer.js"
+      - "scripts/test-transformers-provider.js"
       - "search.html"
       - "boltai-preload.js"
       - "preload.js"
@@ -32,7 +31,6 @@ on:
       - "icon-512.png"
       - "app/**"
       - "extensions/**"
-      - "scripts/build-native-runner.cjs"
       - "scripts/smoke-launch.cjs"
       - "scripts/bolt-search.test.cjs"
   release:
