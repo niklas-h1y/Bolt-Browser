@@ -1,5 +1,7 @@
 'use strict';
 
+// Keep this entry point covered by the Windows installer CI path filter.
+
 require('./main.js');
 
 const { app, ipcMain, dialog, BrowserWindow, net } = require('electron');
