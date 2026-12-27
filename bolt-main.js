@@ -330,7 +330,7 @@ async function runChat(prompt, page, event) {
     result.messages.splice(1, result.messages.length - 21);
   }
   conversations.set(event.sender, result.messages);
-  return result.text || 'BoltAI returned an empty response.';
+  return {\n    text: result.text || 'BoltAI returned an empty response.',\n    reasoning: result.reasoning || ''\n  };
 }
 
 if (process.env.BOLTAI_SKIP_SETUP === '1') {
