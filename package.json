@@ -62,7 +62,8 @@
       "boltai/agent-runtime.js",
       "boltai/chat-template.js",
       "boltai/tool-registry.js",
-      "boltai/transformers-provider.js"
+      "boltai/transformers-provider.js",
+      "boltai/system-prompt.js"
     ],
     "directories": {
       "output": "dist"
