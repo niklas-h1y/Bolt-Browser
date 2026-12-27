@@ -2,7 +2,7 @@
 
 require('./main.js');
 
-const { app, ipcMain, dialog, BrowserWindow, net } = require('electron');
+const { app, ipcMain, dialog, BrowserWindow, net, screen } = require('electron');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -26,6 +26,72 @@ let agent = null;
 let setupPromise = null;
 const conversations = new WeakMap();
 
+let browserWindow = null;
+let aiWindow = null;
+let aiWindowReady = false;
+function positionAiWindow() {
+  if (!browserWindow || browserWindow.isDestroyed() || !aiWindow || aiWindow.isDestroyed()) return;
+  const bounds = browserWindow.getContentBounds();
+  const width = Math.min(440, Math.max(340, Math.round(bounds.width * 0.34)));
+  aiWindow.setBounds({ x: bounds.x + bounds.width - width, y: bounds.y, width, height: bounds.height }, false);
+}
+function createAiWindow(parent) {
+  if (!parent || parent.isDestroyed() || aiWindow) return;
+  browserWindow = parent;
+  aiWindow = new BrowserWindow({
+    parent,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    closable: false,
+    skipTaskbar: true,
+    backgroundColor: '#171a16',
+    webPreferences: {
+      preload: path.join(__dirname, 'boltai-window-preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    }
+  });
+  aiWindow.setMenuBarVisibility(false);
+  positionAiWindow();
+  aiWindow.loadFile(path.join(__dirname, 'boltai.html')).then(() => { aiWindowReady = true; }).catch(error => {
+    console.error('Could not load BoltAI window:', error);
+  });
+  const reposition = () => positionAiWindow();
+  parent.on('move', reposition);
+  parent.on('resize', reposition);
+  parent.on('maximize', reposition);
+  parent.on('unmaximize', reposition);
+  parent.on('closed', () => {
+    browserWindow = null;
+    aiWindowReady = false;
+    if (aiWindow && !aiWindow.isDestroyed()) aiWindow.destroy();
+    aiWindow = null;
+  });
+}
+app.on('browser-window-created', (_event, window) => {
+  if (!browserWindow && !aiWindow) createAiWindow(window);
+});
+ipcMain.handle('boltai:window-toggle', event => {
+  if (!browserWindow || browserWindow.isDestroyed() || event.sender !== browserWindow.webContents) {
+    throw new Error('BoltAI window access denied.');
+  }
+  if (!aiWindow || aiWindow.isDestroyed()) throw new Error('BoltAI window failed to initialize. Restart Bolt Browser.');
+  positionAiWindow();
+  aiWindow.show();
+  aiWindow.focus();
+  return { open: true, ready: aiWindowReady };
+});
+ipcMain.on('boltai:window-hide', event => {
+  if (!aiWindow || aiWindow.isDestroyed() || event.sender !== aiWindow.webContents) return;
+  aiWindow.hide();
+  if (browserWindow && !browserWindow.isDestroyed()) browserWindow.focus();
+});
+
 function publishAi(update) {
   aiState = { ...aiState, ...update };
   for (const window of BrowserWindow.getAllWindows()) {
@@ -42,7 +108,7 @@ function guard(event) {
   const isBrowserWindow = BrowserWindow.getAllWindows().some(window =>
     window.webContents === event.sender);
   if (!isBrowserWindow || url.protocol !== 'file:' ||
-      path.basename(url.pathname).toLowerCase() !== 'index.html') {
+      !['index.html', 'boltai.html'].includes(path.basename(url.pathname).toLowerCase())) {
     throw new Error('BoltAI browser UI access denied.');
   }
 }
