@@ -52,27 +52,62 @@ function createVisibleStreamer(onDelta) {
   return { consume, finish };
 }
 
-async function collectGeneration(model, prompt, options, onDelta) {
+async function collectGeneration(model, prompt, options, onDelta, onReasoning) {
   const generated = await model.generate(prompt, options);
-  if (typeof generated === 'string') {
-    const streamer = createVisibleStreamer(onDelta);
-    streamer.consume(generated);
-    streamer.finish();
-    return generated;
-  }
-  if (!generated || typeof generated[Symbol.asyncIterator] !== 'function') {
+  if (typeof generated !== 'string' && (!generated || typeof generated[Symbol.asyncIterator] !== 'function')) {
     throw new TypeError('Model provider must return text or an async iterable of text chunks.');
   }
-  const streamer = createVisibleStreamer(onDelta);
-  let output = '';
-  for await (const chunk of generated) {
-    if (options.signal && options.signal.aborted) throw new Error('Generation cancelled.');
-    const text = typeof chunk === 'string' ? chunk : chunk && typeof chunk.text === 'string' ? chunk.text : '';
-    output += text;
-    streamer.consume(text);
+  let pending = '';
+  let insideThink = false;
+  let raw = '';
+  let reasoning = '';
+  const THINK_OPEN = '<think>';
+  const THINK_CLOSE = '</think>';
+  function emit(value) {
+    if (!value) return;
+    if (insideThink) {
+      reasoning += value;
+      if (typeof onReasoning === 'function') onReasoning(value);
+    } else {
+      raw += value;
+      if (typeof onDelta === 'function') onDelta(value);
+    }
   }
-  streamer.finish();
-  return output;
+  function consume(chunk, final = false) {
+    pending += String(chunk || '');
+    while (pending) {
+      const tag = insideThink ? THINK_CLOSE : THINK_OPEN;
+      const at = pending.indexOf(tag);
+      if (at >= 0) {
+        emit(pending.slice(0, at));
+        pending = pending.slice(at + tag.length);
+        insideThink = !insideThink;
+        continue;
+      }
+      if (final) {
+        emit(pending);
+        pending = '';
+        break;
+      }
+      const keep = Math.min(pending.length, tag.length - 1);
+      const safe = pending.length - keep;
+      if (safe > 0) {
+        emit(pending.slice(0, safe));
+        pending = pending.slice(safe);
+      }
+      break;
+    }
+  }
+  if (typeof generated === 'string') {
+    consume(generated, true);
+  } else {
+    for await (const chunk of generated) {
+      if (options.signal && options.signal.aborted) throw new Error('Generation cancelled.');
+      consume(typeof chunk === 'string' ? chunk : chunk && typeof chunk.text === 'string' ? chunk.text : '');
+    }
+    consume('', true);
+  }
+  return { text: raw, reasoning };
 }
 
 class AgentRuntime {
@@ -94,7 +129,7 @@ class AgentRuntime {
     const messages = (options.messages || []).map(message => ({ ...message }));
     if (!messages.length) throw new TypeError('At least one conversation message is required.');
     const signal = options.signal;
-    let rounds = 0;
+    let rounds = 0;\n    let reasoning = '';
     for (;;) {
       if (signal && signal.aborted) throw new Error('Generation cancelled.');
       const prompt = applyQwen3ChatTemplate(messages, {
@@ -104,7 +139,7 @@ class AgentRuntime {
       const raw = await collectGeneration(this.model, prompt, { signal }, options.onDelta);
       const parsed = parseQwen3ToolCalls(raw);
       if (!parsed.calls.length) {
-        return { text: parsed.content, messages, toolRounds: rounds };
+        return { text: parsed.content, reasoning, messages, toolRounds: rounds };
       }
       if (rounds >= this.maxToolRounds) {
         throw new Error('The model exceeded the maximum tool-call rounds.');
