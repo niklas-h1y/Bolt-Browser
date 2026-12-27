@@ -107,7 +107,7 @@ async function collectGeneration(model, prompt, options, onDelta, onReasoning) {
     }
     consume('', true);
   }
-  return { text: raw, reasoning };
+  visibleStreamer.finish();\n  return { text: raw, reasoning };
 }
 
 class AgentRuntime {
