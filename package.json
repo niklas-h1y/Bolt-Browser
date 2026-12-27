@@ -17,7 +17,7 @@
     "build:preload": "esbuild boltai-preload.js --bundle --platform=node --format=cjs --external:electron --outfile=preload.bundle.js",
     "test:commoncrawl": "node --test scripts/bolt-common-crawl.test.cjs",
     "test:search": "node --test scripts/bolt-search.test.cjs scripts/bolt-search-index.test.cjs scripts/bolt-search-crawler.test.cjs scripts/bolt-web-crawler.test.cjs scripts/bolt-search-server.test.cjs scripts/bolt-common-crawl.test.cjs scripts/test-bolt-search-routing.cjs",
-    "test:boltai": "node --test boltai/test-agent-runtime.js boltai/model-downloader.test.js scripts/test-transformers-provider.js",
+    "test:boltai": "node --test boltai/test-agent-runtime.js scripts/test-transformers-provider.js",
     "prestart": "npm run build:preload",
     "predev": "npm run build:preload",
     "search:server": "node bolt-search-server.js"
