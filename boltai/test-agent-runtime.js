@@ -126,3 +126,31 @@ test('streamer withholds tool-call markup from visible output', () => {
   streamer.finish();
   assert.equal(visible, 'Here is done.');
 });
+
+
+test('agent separates optional Qwen think blocks from the final answer across stream chunks', async () => {
+  const model = {
+    async generate() {
+      return (async function* () {
+        yield 'Let me ';
+        yield '<thi';
+        yield 'nk>reasoning stays hidden';
+        yield '</think>';
+        yield 'Hello there.';
+      })();
+    }
+  };
+  const registry = new ToolRegistry();
+  const runtime = new AgentRuntime({ model, registry });
+  let visible = '';
+  let reasoning = '';
+  const result = await runtime.run({
+    messages: [{ role: 'user', content: 'Say hello.' }],
+    onDelta: chunk => { visible += chunk; },
+    onReasoning: chunk => { reasoning += chunk; }
+  });
+  assert.equal(result.text, 'Hello there.');
+  assert.equal(visible, 'Hello there.');
+  assert.equal(reasoning, 'reasoning stays hidden');
+  assert.equal(result.reasoning, 'reasoning stays hidden');
+});
