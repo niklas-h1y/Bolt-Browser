@@ -53,7 +53,7 @@ test('streams generated text through the provider async iterator', async () => {
   provider.dispose();
 });
 
-test('rejects empty prompts and concurrent generation', async () => {
+test('rejects empty prompts', async () => {
   const pipelineFactory = async () => {
     const generator = async () => {};
     generator.tokenizer = {};
@@ -63,6 +63,9 @@ test('rejects empty prompts and concurrent generation', async () => {
     pipelineFactory,
     streamerFactory: FakeTextStreamer
   });
+
   await assert.rejects(async () => {
+    for await (const _chunk of provider.generate('   ')) {}
+  }, /non-empty prompt/);
   provider.dispose();
 });
